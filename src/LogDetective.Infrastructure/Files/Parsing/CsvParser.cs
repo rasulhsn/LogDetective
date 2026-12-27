@@ -11,6 +11,7 @@ public sealed class CsvParser : IRecordParser
 {
     public const string ParserId = "csv";
 
+    private string? _headerLine;
     private string[]? _header;
     private string?[]? _mapping;
     private char _delimiter;
@@ -23,10 +24,20 @@ public sealed class CsvParser : IRecordParser
 
     public string Id => ParserId;
 
+    public IReadOnlyList<string>? Header => _headerLine is null ? [] : [_headerLine];
+
     public static char DetectDelimiter(string headerLine)
     {
         char[] candidates = [',', ';', '\t', '|'];
         return candidates.OrderByDescending(c => headerLine.Count(ch => ch == c)).First();
+    }
+
+    public void ReadHeader(IReadOnlyList<string> firstLines)
+    {
+        if (_header is null && firstLines.FirstOrDefault(l => !string.IsNullOrWhiteSpace(l)) is { } line)
+        {
+            UseHeader(line);
+        }
     }
 
     /// <summary>Tracks quote balance so a quoted multi-line field stays in one record.</summary>
@@ -44,6 +55,18 @@ public sealed class CsvParser : IRecordParser
         return start;
     }
 
+    private void UseHeader(string line)
+    {
+        if (_delimiter == '\0')
+        {
+            _delimiter = DetectDelimiter(line);
+        }
+
+        _headerLine = line;
+        _header = Split(line, _delimiter).Select(f => f.Trim()).ToArray();
+        _mapping = _header.Select(FieldAliases.Suggest).ToArray();
+    }
+
     public LogEntry? Parse(RawRecord record, ParseContext context)
     {
         var raw = record.Text;
@@ -52,18 +75,13 @@ public sealed class CsvParser : IRecordParser
             return null;
         }
 
-        if (_delimiter == '\0')
+        if (_header is null)
         {
-            _delimiter = DetectDelimiter(raw);
+            UseHeader(raw);
+            return null;
         }
 
         var fields = Split(raw, _delimiter);
-        if (_header is null)
-        {
-            _header = fields.Select(f => f.Trim()).ToArray();
-            _mapping = _header.Select(FieldAliases.Suggest).ToArray();
-            return null;
-        }
 
         string? Get(string canonical)
         {

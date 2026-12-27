@@ -3,7 +3,7 @@ using System.Text;
 using LogDetective.Domain.Logs;
 using LogDetective.Domain.Queries;
 using LogDetective.Infrastructure.Common;
-using LogDetective.Infrastructure.Databases.Mapping;
+using LogDetective.Application.Sources;
 
 namespace LogDetective.Infrastructure.Databases.QueryExecution;
 
@@ -137,9 +137,10 @@ public static class DatabaseQueryBuilder
     public static string Probe(DatabaseDialect dialect, string source) =>
         dialect.Page($"SELECT * FROM {source} AS t WHERE 1 = 0", "(SELECT 1)", "1", null);
 
+    // The cast keeps the types apart: without it, the compiler would turn every DateTime into a DateTimeOffset of the local zone.
     private static object ToParameter(DateTimeOffset value, DatabaseQueryRequest request) => request.TimestampStorage switch
     {
-        TimestampStorage.Offset => value,
+        TimestampStorage.Offset => (object)value,
         TimestampStorage.Utc => value.UtcDateTime,
         _ => DateTime.SpecifyKind(request.AssumeUtc ? value.UtcDateTime : value.ToLocalTime().DateTime, DateTimeKind.Unspecified),
     };

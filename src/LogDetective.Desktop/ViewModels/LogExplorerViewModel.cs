@@ -4,14 +4,17 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Threading.Channels;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LogDetective.Application.Abstractions;
 using LogDetective.Application.Common;
 using LogDetective.Application.Export;
+using LogDetective.Application.Masking;
 using LogDetective.Application.Queries;
 using LogDetective.Application.Search;
 using LogDetective.Application.Sources;
+using LogDetective.Desktop.Converters;
 using LogDetective.Desktop.Navigation;
 using LogDetective.Desktop.Services;
 using LogDetective.Domain.Analysis;
@@ -63,11 +66,12 @@ public sealed record TimeRangeOption(string Key, string DisplayName)
     public override string ToString() => DisplayName;
 }
 
-public sealed partial class LogExplorerViewModel : ObservableObject
+public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePage
 {
     private readonly QueryOrchestrator _orchestrator;
     private readonly ConnectorRegistry _connectors;
     private readonly LogExportService _exporter;
+    private readonly SensitiveDataMasker _masker;
     private readonly WorkspaceSession _session;
     private readonly SettingsState _settings;
     private readonly ResultsStore _results;
@@ -82,6 +86,7 @@ public sealed partial class LogExplorerViewModel : ObservableObject
         QueryOrchestrator orchestrator,
         ConnectorRegistry connectors,
         LogExportService exporter,
+        SensitiveDataMasker masker,
         WorkspaceSession session,
         SettingsState settings,
         ResultsStore results,
@@ -92,6 +97,7 @@ public sealed partial class LogExplorerViewModel : ObservableObject
         _orchestrator = orchestrator;
         _connectors = connectors;
         _exporter = exporter;
+        _masker = masker;
         _session = session;
         _settings = settings;
         _results = results;
@@ -193,6 +199,12 @@ public sealed partial class LogExplorerViewModel : ObservableObject
 
     // ---- Query execution ---------------------------------------------------------------------------------------
 
+    ICommand IRunnablePage.RunPage => SearchCommand;
+
+    ICommand IRunnablePage.CancelPage => SearchCancelCommand;
+
+    ICommand? IRunnablePage.ExportPage => ExportAllCommand;
+
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task SearchAsync(CancellationToken cancellationToken)
     {
@@ -230,10 +242,11 @@ public sealed partial class LogExplorerViewModel : ObservableObject
         BannerText = null;
         SelectedEntry = null;
         IsRunning = true;
-        SetStatus($"Searching {sources.Count} source(s)…", StatusKind.Running);
+        SetStatus($"Searching {CountedConverter.Of(sources.Count, "source")}…", StatusKind.Running);
         _ = RecordHistoryAsync(definition);
 
         var stopwatch = Stopwatch.StartNew();
+        var sinceYield = Stopwatch.StartNew();
         var plans = new List<QueryPlan>();
         try
         {
@@ -267,7 +280,12 @@ public sealed partial class LogExplorerViewModel : ObservableObject
                         }
 
                         DurationText = Format(stopwatch.Elapsed);
-                        await UiDispatcher.YieldAsync();
+                        if (sinceYield.Elapsed >= UiDispatcher.Slice)
+                        {
+                            await UiDispatcher.YieldAsync();
+                            sinceYield.Restart();
+                        }
+
                         break;
 
                     case SourceCompleted completed when Status(completed.SourceId) is { } row:
@@ -302,6 +320,8 @@ public sealed partial class LogExplorerViewModel : ObservableObject
                         break;
                 }
             }
+
+            await OrderByTimeAsync(cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -312,6 +332,22 @@ public sealed partial class LogExplorerViewModel : ObservableObject
         {
             IsRunning = false;
         }
+    }
+
+    /// <summary>Several files and servers arrive one after the other; the reader expects one timeline.</summary>
+    private async Task OrderByTimeAsync(CancellationToken cancellationToken)
+    {
+        var version = _results.Version;
+        var snapshot = Entries.ToArray();
+        var ordered = await Task.Run(() => TimeOrder.Merge(snapshot), CancellationToken.None);
+        if (ordered is null || cancellationToken.IsCancellationRequested || version != _results.Version)
+        {
+            return;
+        }
+
+        var selected = SelectedEntry;
+        _results.Entries.ReplaceWith(ordered);
+        SelectedEntry = selected;
     }
 
     private void Complete(QueryCompleted done)
@@ -333,13 +369,19 @@ public sealed partial class LogExplorerViewModel : ObservableObject
         else if (done.FailedSources > 0)
         {
             _results.Accuracy = ResultAccuracy.Partial;
-            _results.AccuracyReason = $"{done.FailedSources} source(s) failed.";
-            SetStatus($"{done.TotalRecords:N0} records — {done.FailedSources} source(s) failed, results are incomplete.", StatusKind.Warning);
+            _results.AccuracyReason = $"{CountedConverter.Of(done.FailedSources, "source")} failed.";
+            SetStatus($"{done.TotalRecords:N0} records — {CountedConverter.Of(done.FailedSources, "source")} failed, results are incomplete.", StatusKind.Warning);
+        }
+        else if (done.RegexTimeouts > 0)
+        {
+            _results.Accuracy = ResultAccuracy.Partial;
+            _results.AccuracyReason = $"The regular expression took too long on {done.RegexTimeouts:N0} texts, which were treated as not matching.";
+            SetStatus($"{done.TotalRecords:N0} records, but results are incomplete. {_results.AccuracyReason}", StatusKind.Warning);
         }
         else
         {
             _results.Accuracy = ResultAccuracy.ExactLocal;
-            SetStatus($"{done.TotalRecords:N0} records.", StatusKind.Success);
+            SetStatus($"{CountedConverter.Of(done.TotalRecords, "record")}.", StatusKind.Success);
         }
     }
 
@@ -463,7 +505,7 @@ public sealed partial class LogExplorerViewModel : ObservableObject
         switch (evt)
         {
             case TailRecord record when filter.Matches(record.Entry):
-                Entries.Add(record.Entry);
+                Entries.Add(_masker.Apply(record.Entry));
                 if (Status(sourceId) is { } row)
                 {
                     row.Records++;
@@ -666,6 +708,23 @@ public sealed partial class LogExplorerViewModel : ObservableObject
         SelectedEntry = match;
     }
 
+    /// <summary>Shows records that another page put into the shared results.</summary>
+    public void ShowLoaded(string description)
+    {
+        StopTail();
+        SourceStatuses.Clear();
+        BannerText = null;
+        ResultCount = Entries.Count;
+        DurationText = string.Empty;
+        ExecutionModeText = "Loaded from another page";
+        SelectedEntry = null;
+        SetStatus(description, _results.Accuracy == ResultAccuracy.ExactLocal ? StatusKind.Success : StatusKind.Warning);
+        if (_results.AccuracyReason is { } reason)
+        {
+            ShowBanner(reason, StatusKind.Warning);
+        }
+    }
+
     // ---- Export ------------------------------------------------------------------------------------------------
 
     [RelayCommand]
@@ -809,7 +868,7 @@ public sealed partial class LogExplorerViewModel : ObservableObject
     [RelayCommand]
     private void DismissBanner() => BannerText = null;
 
-    private static string DescribeMode(QueryPlan plan) => plan.Support switch
+    internal static string DescribeMode(QueryPlan plan) => plan.Support switch
     {
         QuerySupport.Unsupported => "Unsupported",
         QuerySupport.PartiallySupported => "Hybrid · client-side post-filtering",
@@ -842,7 +901,7 @@ public sealed partial class LogExplorerViewModel : ObservableObject
         };
     }
 
-    private static string DescribePlan(QueryPlan plan)
+    internal static string DescribePlan(QueryPlan plan)
     {
         var lines = new List<string>();
         if (plan.RemoteConditions.Count > 0)

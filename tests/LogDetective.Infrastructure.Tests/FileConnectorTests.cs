@@ -6,6 +6,8 @@ using LogDetective.Domain.Logs;
 using LogDetective.Domain.Queries;
 using LogDetective.Domain.Sources;
 using LogDetective.Infrastructure.Files;
+using LogDetective.Infrastructure.Files.Indexing;
+using LogDetective.Infrastructure.Files.Parsing;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace LogDetective.Infrastructure.Tests;
@@ -42,7 +44,8 @@ public sealed class TempDir : IDisposable
 public class FileConnectorTests : IDisposable
 {
     private readonly TempDir _dir = new();
-    private readonly FileLogConnector _connector = new(new FileConnectorOptions { AssumeUtcForUnzoned = true }, TimeProvider.System, NullLogger<FileLogConnector>.Instance);
+    private static readonly FileConnectorOptions Settings = new() { AssumeUtcForUnzoned = true };
+    private readonly FileLogConnector _connector = new(Settings, new ParserFactory([new BuiltInParserProvider()]), new FileIndexStore((string?)null, Settings), TimeProvider.System, NullLogger<FileLogConnector>.Instance);
 
     public void Dispose() => _dir.Dispose();
 

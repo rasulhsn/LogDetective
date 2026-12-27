@@ -9,4 +9,9 @@ public enum LogSourceType
     Elasticsearch = 4,
     Docker = 5,
     WindowsEventLog = 6,
+    Kubernetes = 7,
+    OpenTelemetry = 8,
+
+    /// <summary>Served by a plugin.</summary>
+    Plugin = 100,
 }

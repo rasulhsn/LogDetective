@@ -1,6 +1,7 @@
 <Window x:Class="LogDetective.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:LogDetective.Desktop.Controls"
         xmlns:vm="clr-namespace:LogDetective.Desktop.ViewModels"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -9,16 +10,18 @@
         Icon="Assets/LogDetective.ico"
         Title="{Binding WorkspaceName, StringFormat='Log Detective — {0}'}"
         Width="1440" Height="900" MinWidth="960" MinHeight="600"
-        WindowStartupLocation="CenterScreen"
-        AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver"
-        Background="{DynamicResource WindowBackgroundBrush}">
+        WindowStartupLocation="CenterScreen" Style="{StaticResource {x:Type Window}}"
+        AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver">
 
     <Window.InputBindings>
         <KeyBinding Key="O" Modifiers="Control" Command="{Binding OpenFilesCommand}"/>
         <KeyBinding Key="O" Modifiers="Control+Shift" Command="{Binding OpenFolderCommand}"/>
-        <KeyBinding Key="F5" Command="{Binding Explorer.SearchCommand}"/>
-        <KeyBinding Key="Escape" Command="{Binding Explorer.SearchCancelCommand}"/>
-        <KeyBinding Key="E" Modifiers="Control" Command="{Binding Explorer.ExportAllCommand}"/>
+        <KeyBinding Key="K" Modifiers="Control" Command="{Binding QuickAccess.OpenCommand}"/>
+        <KeyBinding Key="B" Modifiers="Control" Command="{Binding ToggleSidePanelCommand}"/>
+        <KeyBinding Key="T" Modifiers="Control" Command="{Binding ToggleThemeCommand}"/>
+        <KeyBinding Key="F5" Command="{Binding RunPage}"/>
+        <KeyBinding Key="Escape" Command="{Binding CancelPage}"/>
+        <KeyBinding Key="E" Modifiers="Control" Command="{Binding ExportPage}"/>
         <KeyBinding Key="D1" Modifiers="Control" Command="{Binding GoExplorerCommand}"/>
         <KeyBinding Key="D2" Modifiers="Control" Command="{Binding GoErrorsCommand}"/>
         <KeyBinding Key="D3" Modifiers="Control" Command="{Binding GoCorrelationCommand}"/>
@@ -26,121 +29,266 @@
         <KeyBinding Key="D5" Modifiers="Control" Command="{Binding GoAnalyticsCommand}"/>
         <KeyBinding Key="D6" Modifiers="Control" Command="{Binding GoComparisonCommand}"/>
         <KeyBinding Key="D7" Modifiers="Control" Command="{Binding GoNotesCommand}"/>
+        <KeyBinding Key="D8" Modifiers="Control" Command="{Binding GoQueryCommand}"/>
+        <KeyBinding Key="I" Modifiers="Control" Command="{Binding GoInvestigationCommand}"/>
+        <KeyBinding Key="J" Modifiers="Control" Command="{Binding GoFindingsCommand}"/>
+        <KeyBinding Key="R" Modifiers="Control" Command="{Binding GoReportCommand}"/>
+        <KeyBinding Key="D9" Modifiers="Control" Command="{Binding GoPatternsCommand}"/>
+        <KeyBinding Key="D0" Modifiers="Control" Command="{Binding GoDefinitionsCommand}"/>
     </Window.InputBindings>
+
+    <Window.Resources>
+        <!-- Icon and name of a page. Without names only the icon is shown. -->
+        <Style x:Key="PageButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="ToolTipService.Placement" Value="Right"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="500"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Height="33" Background="Transparent" Margin="0,1">
+                            <Border x:Name="Hover" Background="{DynamicResource HoverBrush}" CornerRadius="7" Opacity="0"/>
+                            <Border x:Name="Back" Background="{DynamicResource SelectionBrush}" CornerRadius="7" Opacity="0"/>
+                            <Border x:Name="Mark" Width="3" Height="17" CornerRadius="1.5" Background="{DynamicResource AccentBrush}" HorizontalAlignment="Left" RenderTransformOrigin="0.5,0.5">
+                                <Border.RenderTransform><ScaleTransform ScaleX="0" ScaleY="0"/></Border.RenderTransform>
+                            </Border>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Left" Width="40" TextAlignment="Center" Text="{Binding Icon}" Style="{StaticResource Glyph}" Foreground="{TemplateBinding Foreground}"/>
+                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}"/>
+                            </DockPanel>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
+                                <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource ShowHover}"/></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource HideHover}"/></Trigger.ExitActions>
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
+                                <Setter TargetName="Back" Property="Opacity" Value="1"/>
+                                <DataTrigger.EnterActions><BeginStoryboard Storyboard="{StaticResource GrowMark}"/></DataTrigger.EnterActions>
+                                <DataTrigger.ExitActions><BeginStoryboard Storyboard="{StaticResource ShrinkMark}"/></DataTrigger.ExitActions>
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- One entry of a list in the side panel; a click opens it. -->
+        <Style x:Key="PanelEntry" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+
+        <Style x:Key="PanelSection" TargetType="Expander" BasedOn="{StaticResource {x:Type Expander}}">
+            <Setter Property="IsExpanded" Value="True"/>
+            <Setter Property="Margin" Value="0,8,0,0"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <Style x:Key="PanelList" TargetType="ItemsControl">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <!-- An empty list says what will appear in it. -->
+            <Style.Triggers>
+                <Trigger Property="HasItems" Value="False">
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ItemsControl">
+                                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap" Margin="8,2,8,4"/>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Header -->
-        <Border Grid.Row="0" Background="{DynamicResource PanelBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,6">
-            <DockPanel LastChildFill="False">
-                <TextBlock DockPanel.Dock="Left" Text="LOG DETECTIVE" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" Margin="0,0,20,0"/>
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                    <ToggleButton Content="Home" IsChecked="{Binding IsHome, Mode=OneWay}" Command="{Binding GoHomeCommand}"/>
-                    <ToggleButton Content="Log Explorer" IsChecked="{Binding IsExplorer, Mode=OneWay}" Command="{Binding GoExplorerCommand}" ToolTip="Ctrl+1"/>
-                    <ToggleButton Content="Error Analysis" IsChecked="{Binding IsErrors, Mode=OneWay}" Command="{Binding GoErrorsCommand}" ToolTip="Ctrl+2"/>
-                    <ToggleButton Content="Correlation" IsChecked="{Binding IsCorrelation, Mode=OneWay}" Command="{Binding GoCorrelationCommand}" ToolTip="Ctrl+3"/>
-                    <ToggleButton Content="Analytics" IsChecked="{Binding IsAnalytics, Mode=OneWay}" Command="{Binding GoAnalyticsCommand}" ToolTip="Ctrl+5"/>
-                    <ToggleButton Content="Compare" IsChecked="{Binding IsComparison, Mode=OneWay}" Command="{Binding GoComparisonCommand}" ToolTip="Ctrl+6"/>
-                    <ToggleButton Content="Notes" IsChecked="{Binding IsNotes, Mode=OneWay}" Command="{Binding GoNotesCommand}" ToolTip="Ctrl+7"/>
-                    <ToggleButton Content="Sources" IsChecked="{Binding IsSources, Mode=OneWay}" Command="{Binding GoSourcesCommand}" ToolTip="Ctrl+4"/>
-                </StackPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Command="{Binding RenameWorkspaceCommand}" ToolTip="Workspace — click to rename">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Workspace: " Style="{StaticResource MutedText}"/>
-                            <TextBlock Text="{Binding WorkspaceName}" FontWeight="SemiBold"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Content="◐ Theme" Command="{Binding ToggleThemeCommand}" ToolTip="Switch between dark and light theme"/>
-                    <ToggleButton Content="Settings" IsChecked="{Binding IsSettings, Mode=OneWay}" Command="{Binding GoSettingsCommand}"/>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <!-- Menu -->
-        <Menu Grid.Row="1" Padding="6,2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
-            <MenuItem Header="_File">
-                <MenuItem Header="_Open file(s)…" InputGestureText="Ctrl+O" Command="{Binding OpenFilesCommand}"/>
-                <MenuItem Header="Open _folder…" InputGestureText="Ctrl+Shift+O" Command="{Binding OpenFolderCommand}"/>
+        <!-- Top bar -->
+        <Border Background="{DynamicResource PanelBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="8,5">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <DockPanel>
+                    <Button Style="{StaticResource QuietButton}" controls:Look.Icon="{x:Static controls:Icons.Menu}" Command="{Binding ToggleNavigationNamesCommand}"
+                            ToolTip="Show or hide the names in the navigation"/>
+                    <Image Source="Assets/Logo.png" Width="24" Height="24" Margin="6,0,8,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <TextBlock Text="Log Detective" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Margin="0,0,12,1"/>
+            <Menu DockPanel.Dock="Left" VerticalAlignment="Center">
+                <MenuItem Header="_File">
+                    <MenuItem Header="_Open file(s)…" InputGestureText="Ctrl+O" Command="{Binding OpenFilesCommand}"/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Folder}" Header="Open _folder…" InputGestureText="Ctrl+Shift+O" Command="{Binding OpenFolderCommand}"/>
+                    <Separator/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Add}" Header="_New workspace…" Command="{Binding NewWorkspaceCommand}"/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Edit}" Header="_Rename workspace…" Command="{Binding RenameWorkspaceCommand}"/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Import}" Header="_Import workspace…" Command="{Binding ImportWorkspaceCommand}"/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Export}" Header="_Export workspace…" Command="{Binding ExportWorkspaceCommand}"/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Delete}" Header="_Delete workspace…" Command="{Binding DeleteWorkspaceCommand}"/>
+                    <Separator/>
+                    <MenuItem Header="E_xit" Command="{Binding ExitCommand}"/>
+                </MenuItem>
+                <MenuItem Header="_View">
+                <MenuItem controls:Look.Icon="{x:Static controls:Icons.Search}" Header="_Quick access…" InputGestureText="Ctrl+K" Command="{Binding QuickAccess.OpenCommand}"/>
                 <Separator/>
-                <MenuItem Header="_New workspace…" Command="{Binding NewWorkspaceCommand}"/>
-                <MenuItem Header="_Rename workspace…" Command="{Binding RenameWorkspaceCommand}"/>
-                <MenuItem Header="_Import workspace…" Command="{Binding ImportWorkspaceCommand}"/>
-                <MenuItem Header="_Export workspace…" Command="{Binding ExportWorkspaceCommand}"/>
-                <MenuItem Header="_Delete workspace…" Command="{Binding DeleteWorkspaceCommand}"/>
-                <Separator/>
-                <MenuItem Header="E_xit" Command="{Binding ExitCommand}"/>
+                <MenuItem controls:Look.Icon="{x:Static controls:Icons.Panel}" Header="Side _panel" InputGestureText="Ctrl+B" Command="{Binding ToggleSidePanelCommand}"/>
+                <MenuItem controls:Look.Icon="{x:Static controls:Icons.Menu}" Header="_Names in the navigation" Command="{Binding ToggleNavigationNamesCommand}"/>
+                <MenuItem controls:Look.Icon="{x:Static controls:Icons.Theme}" Header="Switch _theme" InputGestureText="Ctrl+T" Command="{Binding ToggleThemeCommand}"/>
             </MenuItem>
             <MenuItem Header="_Sources">
-                <MenuItem Header="_Source manager" InputGestureText="Ctrl+4" Command="{Binding GoSourcesCommand}"/>
-                <MenuItem Header="Add _files…" Command="{Binding OpenFilesCommand}"/>
-                <MenuItem Header="Add f_older…" Command="{Binding OpenFolderCommand}"/>
-            </MenuItem>
-            <MenuItem Header="S_earch">
-                <MenuItem Header="_Log explorer" InputGestureText="Ctrl+1" Command="{Binding GoExplorerCommand}"/>
-                <MenuItem Header="_Run search" InputGestureText="F5" Command="{Binding Explorer.SearchCommand}"/>
-                <MenuItem Header="_Cancel search" InputGestureText="Esc" Command="{Binding Explorer.SearchCancelCommand}"/>
-                <MenuItem Header="_Save current query…" Command="{Binding Explorer.SaveQueryCommand}"/>
-                <Separator/>
-                <MenuItem Header="Start _live tail" Command="{Binding Explorer.StartTailCommand}"/>
-                <MenuItem Header="Stop live tail" Command="{Binding Explorer.StopTailCommand}"/>
-                <Separator/>
-                <MenuItem Header="E_xport results…" InputGestureText="Ctrl+E" Command="{Binding Explorer.ExportAllCommand}"/>
-            </MenuItem>
-            <MenuItem Header="_Analysis">
-                <MenuItem Header="_Error analysis" InputGestureText="Ctrl+2" Command="{Binding GoErrorsCommand}"/>
-                <MenuItem Header="_Correlation explorer" InputGestureText="Ctrl+3" Command="{Binding GoCorrelationCommand}"/>
-                <MenuItem Header="_Analytics" InputGestureText="Ctrl+5" Command="{Binding GoAnalyticsCommand}"/>
-                <MenuItem Header="Com_pare sources" InputGestureText="Ctrl+6" Command="{Binding GoComparisonCommand}"/>
-                <Separator/>
-                <MenuItem Header="Investigation _notes" InputGestureText="Ctrl+7" Command="{Binding GoNotesCommand}"/>
-            </MenuItem>
-            <MenuItem Header="_Help">
-                <MenuItem Header="_About Log Detective" Command="{Binding AboutCommand}"/>
-            </MenuItem>
-        </Menu>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Source}" Header="_Source manager" InputGestureText="Ctrl+4" Command="{Binding GoSourcesCommand}"/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.File}" Header="Add _files…" Command="{Binding OpenFilesCommand}"/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Folder}" Header="Add f_older…" Command="{Binding OpenFolderCommand}"/>
+                    <Separator/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Sliders}" Header="_Definitions: formats, fields and rules" InputGestureText="Ctrl+0" Command="{Binding GoDefinitionsCommand}"/>
+                </MenuItem>
+                <MenuItem Header="S_earch">
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Search}" Header="_Log explorer" InputGestureText="Ctrl+1" Command="{Binding GoExplorerCommand}"/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Code}" Header="LDQL _query" InputGestureText="Ctrl+8" Command="{Binding GoQueryCommand}"/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Steps}" Header="Sequence _patterns" InputGestureText="Ctrl+9" Command="{Binding GoPatternsCommand}"/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Play}" Header="_Run" InputGestureText="F5" Command="{Binding RunPage}"/>
+                    <MenuItem Header="_Cancel" InputGestureText="Esc" Command="{Binding CancelPage}"/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Save}" Header="_Save current query…" Command="{Binding Explorer.SaveQueryCommand}"/>
+                    <Separator/>
+                    <MenuItem Header="Start _live tail" Command="{Binding Explorer.StartTailCommand}"/>
+                    <MenuItem Header="Stop live tail" Command="{Binding Explorer.StopTailCommand}"/>
+                    <Separator/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Export}" Header="E_xport results…" InputGestureText="Ctrl+E" Command="{Binding ExportPage}"/>
+                </MenuItem>
+                <MenuItem Header="_Analysis">
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Flow}" Header="Visual _investigation" InputGestureText="Ctrl+I" Command="{Binding GoInvestigationCommand}"/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Bulb}" Header="_Findings" InputGestureText="Ctrl+J" Command="{Binding GoFindingsCommand}"/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Bug}" Header="_Error analysis" InputGestureText="Ctrl+2" Command="{Binding GoErrorsCommand}"/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Link}" Header="_Correlation explorer" InputGestureText="Ctrl+3" Command="{Binding GoCorrelationCommand}"/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Chart}" Header="_Analytics" InputGestureText="Ctrl+5" Command="{Binding GoAnalyticsCommand}"/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Compare}" Header="Com_pare sources" InputGestureText="Ctrl+6" Command="{Binding GoComparisonCommand}"/>
+                    <Separator/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Note}" Header="Investigation _notes" InputGestureText="Ctrl+7" Command="{Binding GoNotesCommand}"/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Report}" Header="Investigation _report…" InputGestureText="Ctrl+R" Command="{Binding GoReportCommand}"/>
+                </MenuItem>
+                <MenuItem Header="_Help">
+                    <MenuItem Header="_About Log Detective" Command="{Binding AboutCommand}"/>
+                </MenuItem>
+            </Menu>
+                </DockPanel>
 
-        <!-- Body -->
-        <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="270" MinWidth="180" MaxWidth="520"/>
-                <ColumnDefinition Width="4"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
+                <Button Grid.Column="1" Style="{StaticResource QuietButton}" Background="{DynamicResource InputBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        MaxWidth="380" MinWidth="120" Margin="16,1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,5"
+                        controls:Look.Icon="{x:Static controls:Icons.Search}" Command="{Binding QuickAccess.OpenCommand}" ToolTip="Find pages, commands and saved queries by name">
+                    <TextBlock Text="Go to a page or command…   Ctrl+K" TextTrimming="CharacterEllipsis"/>
+                </Button>
 
-            <!-- Sidebar -->
-            <Border Grid.Column="0" Background="{DynamicResource PanelAltBackgroundBrush}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="10,4,10,10">
-                        <DockPanel>
-                            <TextBlock Text="SOURCES" Style="{StaticResource SectionHeader}"/>
-                            <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Content="+ Add" Padding="6,1" Margin="0,8,0,0" Command="{Binding OpenFilesCommand}" ToolTip="Add log files (Ctrl+O)"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <Menu VerticalAlignment="Center">
+                        <MenuItem SubmenuOpened="OnWorkspaceMenuOpened" ToolTip="Workspace: sources, queries, bookmarks and notes of one investigation">
+                            <MenuItem.Header>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{x:Static controls:Icons.Folder}" Style="{StaticResource Glyph}" FontSize="14" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0"/>
+                                    <TextBlock Text="{Binding WorkspaceName}" FontWeight="SemiBold" MaxWidth="220" TextTrimming="CharacterEllipsis"/>
+                                    <Path Data="M 0 0 L 4 4 L 8 0" Stroke="{DynamicResource MutedForegroundBrush}" StrokeThickness="1.5" VerticalAlignment="Center" Margin="9,1,0,0"/>
+                                </StackPanel>
+                            </MenuItem.Header>
+                            <MenuItem controls:Look.Icon="{x:Static controls:Icons.Workspace}" Header="_Open workspace" ItemsSource="{Binding Home.Workspaces}">
+                                <MenuItem.ItemContainerStyle>
+                                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                        <Setter Property="Header" Value="{Binding Name}"/>
+                                        <Setter Property="Command" Value="{Binding DataContext.Home.OpenWorkspaceCommand, RelativeSource={RelativeSource AncestorType=Menu}}"/>
+                                        <Setter Property="CommandParameter" Value="{Binding}"/>
+                                    </Style>
+                                </MenuItem.ItemContainerStyle>
+                            </MenuItem>
+                            <Separator/>
+                            <MenuItem controls:Look.Icon="{x:Static controls:Icons.Add}" Header="_New workspace…" Command="{Binding NewWorkspaceCommand}"/>
+                            <MenuItem controls:Look.Icon="{x:Static controls:Icons.Edit}" Header="_Rename…" Command="{Binding RenameWorkspaceCommand}"/>
+                            <MenuItem controls:Look.Icon="{x:Static controls:Icons.Import}" Header="_Import…" Command="{Binding ImportWorkspaceCommand}"/>
+                            <MenuItem controls:Look.Icon="{x:Static controls:Icons.Export}" Header="_Export…" Command="{Binding ExportWorkspaceCommand}"/>
+                        </MenuItem>
+                    </Menu>
+                    <Button Style="{StaticResource QuietButton}" controls:Look.Icon="{x:Static controls:Icons.Panel}" Command="{Binding ToggleSidePanelCommand}" ToolTip="Show or hide the side panel (Ctrl+B)"/>
+                    <Button Style="{StaticResource QuietButton}" controls:Look.Icon="{x:Static controls:Icons.Theme}" Command="{Binding ToggleThemeCommand}" ToolTip="Switch between the dark and the light theme (Ctrl+T)"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <DockPanel Grid.Row="1">
+            <!-- Pages -->
+            <Border DockPanel.Dock="Left" Background="{DynamicResource PanelAltBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0" ClipToBounds="True">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Width" Value="168"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ShowNavigationNames}" Value="False">
+                                <DataTrigger.EnterActions>
+                                    <BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="Width" To="53" Duration="{x:Static controls:Motion.Normal}" EasingFunction="{x:Static controls:Motion.Ease}"/></Storyboard></BeginStoryboard>
+                                </DataTrigger.EnterActions>
+                                <DataTrigger.ExitActions>
+                                    <BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetProperty="Width" To="168" Duration="{x:Static controls:Motion.Normal}" EasingFunction="{x:Static controls:Motion.Ease}"/></Storyboard></BeginStoryboard>
+                                </DataTrigger.ExitActions>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding Navigation}" Focusable="False" Margin="6,8">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <Grid x:Name="GroupTitle" Height="28">
+                                        <TextBlock Text="{Binding Title}" FontSize="10.5" FontWeight="SemiBold" Style="{StaticResource MutedText}" VerticalAlignment="Bottom" Margin="13,0,0,5"
+                                                   Visibility="{Binding DataContext.ShowNavigationNames, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"/>
+                                        <Border Height="1" Margin="10,0" Background="{DynamicResource BorderBrush}" VerticalAlignment="Center"
+                                                Visibility="{Binding DataContext.ShowNavigationNames, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBoolToVisibility}}"/>
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding Pages}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource PageButton}" Command="{Binding Open}" ToolTip="{Binding ToolTip}" AutomationProperties.Name="{Binding Title}"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Title}" Value="{x:Null}"><Setter TargetName="GroupTitle" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+
+            <!-- Side panel -->
+            <Grid x:Name="SidePanel" DockPanel.Dock="Left" Width="240" Background="{DynamicResource PanelAltBackgroundBrush}"
+                  Visibility="{Binding ShowSidePanel, Converter={StaticResource BoolToVisibility}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" controls:Motion.RevealWhenShown="True">
+                    <StackPanel Margin="10,8,10,12">
+                        <DockPanel Margin="0,0,0,4">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" controls:Look.Icon="{x:Static controls:Icons.Add}" Command="{Binding OpenFilesCommand}"
+                                    ToolTip="Add log files (Ctrl+O)" AutomationProperties.Name="Add log files"/>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" controls:Look.Icon="{x:Static controls:Icons.Settings}" Command="{Binding GoSourcesCommand}"
+                                    ToolTip="Manage sources (Ctrl+4)" AutomationProperties.Name="Manage sources"/>
+                            <TextBlock Text="SOURCES" Style="{StaticResource SectionHeader}" Margin="8,0" VerticalAlignment="Center"/>
                         </DockPanel>
-                        <TextBlock Text="No sources yet. Open a file or drop one anywhere on this window." TextWrapping="Wrap">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Session.Sources.Count}" Value="0">
-                                            <Setter Property="Visibility" Value="Visible"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                        <ItemsControl ItemsSource="{Binding Session.Sources}">
+                        <ItemsControl ItemsSource="{Binding Session.Sources}" Style="{StaticResource PanelList}" Tag="No sources yet. Open a file or drop one anywhere on this window.">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <CheckBox IsChecked="{Binding IsSelected}" ToolTip="{Binding Details}">
+                                    <CheckBox IsChecked="{Binding IsSelected}" ToolTip="{Binding Details}" Margin="8,4">
                                         <StackPanel>
                                             <TextBlock Text="{Binding Source.Name}" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock FontSize="11" Style="{StaticResource MutedText}">
+                                            <TextBlock FontSize="11" Style="{StaticResource MutedText}" TextTrimming="CharacterEllipsis">
                                                 <Run Text="{Binding Kind, Mode=OneWay}"/>
                                                 <Run Text="{Binding Status, Mode=OneWay}"/>
                                             </TextBlock>
@@ -150,88 +298,107 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <TextBlock Text="SAVED QUERIES" Style="{StaticResource SectionHeader}"/>
-                        <TextBlock Text="Save a search from the explorer to reuse it." Style="{StaticResource MutedText}" FontSize="11" TextWrapping="Wrap"/>
-                        <ListBox ItemsSource="{Binding Session.SavedQueries}" x:Name="SavedQueriesList">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel ToolTip="{Binding Definition}">
-                                        <StackPanel.InputBindings>
-                                            <MouseBinding Gesture="LeftDoubleClick" Command="{Binding DataContext.ApplySavedQueryCommand, ElementName=SavedQueriesList}" CommandParameter="{Binding}"/>
-                                        </StackPanel.InputBindings>
-                                        <StackPanel.ContextMenu>
-                                            <ContextMenu>
-                                                <MenuItem Header="Run" Command="{Binding PlacementTarget.Tag.ApplySavedQueryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                                <MenuItem Header="Rename…" Command="{Binding PlacementTarget.Tag.RenameSavedQueryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                                <MenuItem Header="Delete" Command="{Binding PlacementTarget.Tag.DeleteSavedQueryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                            </ContextMenu>
-                                        </StackPanel.ContextMenu>
-                                        <StackPanel.Tag>
-                                            <Binding Path="DataContext" ElementName="SavedQueriesList"/>
-                                        </StackPanel.Tag>
-                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding Category}" FontSize="11" Style="{StaticResource MutedText}"/>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
+                        <Expander Header="SAVED QUERIES" Style="{StaticResource PanelSection}">
+                            <ItemsControl ItemsSource="{Binding Session.SavedQueries}" Style="{StaticResource PanelList}" Tag="Save a search to run it again with one click.">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource PanelEntry}" ToolTip="{Binding Definition}" Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                Command="{Binding Tag.ApplySavedQueryCommand, RelativeSource={RelativeSource Self}}" CommandParameter="{Binding}">
+                                            <Button.ContextMenu>
+                                                <ContextMenu>
+                                                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Play}" Header="Run" Command="{Binding PlacementTarget.Tag.ApplySavedQueryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Edit}" Header="Rename…" Command="{Binding PlacementTarget.Tag.RenameSavedQueryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Delete}" Header="Delete" Command="{Binding PlacementTarget.Tag.DeleteSavedQueryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
+                                                </ContextMenu>
+                                            </Button.ContextMenu>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding Category}" FontSize="11" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Expander>
 
-                        <TextBlock Text="RECENT QUERIES" Style="{StaticResource SectionHeader}"/>
-                        <ListBox ItemsSource="{Binding Session.History}" x:Name="HistoryList" MaxHeight="180">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding Query}" TextTrimming="CharacterEllipsis" FontSize="12"
-                                               ToolTip="{Binding ExecutedAt, Converter={StaticResource LocalTime}}">
-                                        <TextBlock.InputBindings>
-                                            <MouseBinding Gesture="LeftDoubleClick" Command="{Binding DataContext.ApplyHistoryCommand, ElementName=HistoryList}" CommandParameter="{Binding}"/>
-                                        </TextBlock.InputBindings>
-                                    </TextBlock>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
+                        <Expander Header="RECENT QUERIES" Style="{StaticResource PanelSection}">
+                            <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding Session.History}" Style="{StaticResource PanelList}" Tag="Your last searches appear here.">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource PanelEntry}" CommandParameter="{Binding}"
+                                                    Command="{Binding DataContext.ApplyHistoryCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                <Button.ToolTip>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Query}"/>
+                                                        <TextBlock Text="{Binding ExecutedAt, Converter={StaticResource LocalTime}}" Style="{StaticResource MutedText}" Margin="0,3,0,0"/>
+                                                    </StackPanel>
+                                                </Button.ToolTip>
+                                                <TextBlock Text="{Binding Query}" TextTrimming="CharacterEllipsis"/>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Expander>
 
-                        <TextBlock Text="BOOKMARKS" Style="{StaticResource SectionHeader}"/>
-                        <ListBox ItemsSource="{Binding Session.Bookmarks}" x:Name="BookmarksList">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <DockPanel>
-                                        <DockPanel.InputBindings>
-                                            <MouseBinding Gesture="LeftDoubleClick" Command="{Binding DataContext.OpenBookmarkCommand, ElementName=BookmarksList}" CommandParameter="{Binding}"/>
-                                        </DockPanel.InputBindings>
-                                        <Button DockPanel.Dock="Right" Content="✕" Padding="4,0" Margin="2,0,0,0" ToolTip="Remove bookmark"
-                                                Command="{Binding DataContext.RemoveBookmarkCommand, ElementName=BookmarksList}" CommandParameter="{Binding}"/>
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontSize="12"/>
-                                            <TextBlock Text="{Binding Kind}" FontSize="11" Style="{StaticResource MutedText}"/>
-                                        </StackPanel>
-                                    </DockPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
+                        <Expander Header="BOOKMARKS" Style="{StaticResource PanelSection}">
+                            <ItemsControl ItemsSource="{Binding Session.Bookmarks}" Style="{StaticResource PanelList}" Tag="Right-click a record to bookmark it.">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" controls:Look.Icon="{x:Static controls:Icons.Close}" ToolTip="Remove bookmark"
+                                                    Command="{Binding DataContext.RemoveBookmarkCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
+                                            <Button Style="{StaticResource PanelEntry}" ToolTip="{Binding Title}"
+                                                    Command="{Binding DataContext.OpenBookmarkCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Kind}" FontSize="11" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Expander>
 
-                        <TextBlock Text="RECENT FILES" Style="{StaticResource SectionHeader}"/>
-                        <ListBox ItemsSource="{Binding Session.RecentFiles}" x:Name="RecentList">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding DisplayName}" ToolTip="{Binding Value}" TextTrimming="CharacterEllipsis" FontSize="12">
-                                        <TextBlock.InputBindings>
-                                            <MouseBinding Gesture="LeftDoubleClick" Command="{Binding DataContext.OpenRecentCommand, ElementName=RecentList}" CommandParameter="{Binding}"/>
-                                        </TextBlock.InputBindings>
-                                    </TextBlock>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
+                        <Expander Header="RECENT FILES" Style="{StaticResource PanelSection}">
+                            <ItemsControl ItemsSource="{Binding Session.RecentFiles}" Style="{StaticResource PanelList}" Tag="Files and folders that you open appear here.">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource PanelEntry}" ToolTip="{Binding Value}"
+                                                Command="{Binding DataContext.OpenRecentCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                                            <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"/>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Expander>
                     </StackPanel>
                 </ScrollViewer>
-            </Border>
+                <Thumb HorizontalAlignment="Right" Width="6" Cursor="SizeWE" DragDelta="OnResizeSidePanel" ToolTip="Drag to resize">
+                    <Thumb.Template>
+                        <ControlTemplate TargetType="Thumb">
+                            <Grid Background="Transparent">
+                                <Border Width="1" HorizontalAlignment="Right" Background="{DynamicResource BorderBrush}"/>
+                                <Border x:Name="Hover" Width="3" HorizontalAlignment="Right" Background="{DynamicResource AccentBrush}" Opacity="0"/>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Trigger.EnterActions><BeginStoryboard Storyboard="{StaticResource ShowHover}"/></Trigger.EnterActions>
+                                    <Trigger.ExitActions><BeginStoryboard Storyboard="{StaticResource HideHover}"/></Trigger.ExitActions>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Thumb.Template>
+                </Thumb>
+            </Grid>
 
-            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
-
-            <ContentControl Grid.Column="2" Content="{Binding CurrentPage}" Focusable="False"/>
-        </Grid>
+            <controls:PageHost Page="{Binding CurrentPage}"/>
+        </DockPanel>
 
         <!-- Status bar -->
-        <Border Grid.Row="3" Background="{DynamicResource PanelBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="10,3">
+        <Border Grid.Row="2" Background="{DynamicResource PanelBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="14,4" TextElement.FontSize="12">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <TextBlock Text="{Binding Explorer.ExecutionModeText}" Style="{StaticResource MutedText}" Margin="12,0"/>
@@ -241,8 +408,57 @@
                         <Run Text="results"/>
                     </TextBlock>
                 </StackPanel>
+                <Ellipse Width="8" Height="8" Margin="0,1,8,0" VerticalAlignment="Center">
+                    <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                            <Setter Property="Fill" Value="{DynamicResource SuccessBrush}"/>
+                            <Style.Triggers><DataTrigger Binding="{Binding Explorer.IsRunning}" Value="True"><Setter Property="Fill" Value="{DynamicResource AccentBrush}"/></DataTrigger></Style.Triggers>
+                        </Style>
+                    </Ellipse.Style>
+                </Ellipse>
                 <TextBlock Text="{Binding Explorer.StatusText}" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
         </Border>
+
+        <!-- Quick access -->
+        <Grid x:Name="QuickAccess" Grid.RowSpan="3" DataContext="{Binding QuickAccess}" Visibility="{Binding IsOpen, Converter={StaticResource BoolToVisibility}}"
+              IsVisibleChanged="OnQuickAccessVisibleChanged">
+            <Border Background="#66000000" MouseLeftButtonDown="OnQuickAccessBackgroundClick"/>
+            <Border Style="{StaticResource PopupSurface}" Width="560" MaxHeight="460" VerticalAlignment="Top" Margin="0,64,0,40" Padding="8" CornerRadius="12" controls:Motion.RevealWhenShown="True">
+                <DockPanel>
+                    <TextBox x:Name="QuickAccessText" DockPanel.Dock="Top" FontSize="15" Padding="8,8" Margin="0,0,0,6" Tag="Type the name of a page, command or saved query"
+                             Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding RunCommand}"/>
+                            <KeyBinding Key="Escape" Command="{Binding CloseCommand}"/>
+                            <KeyBinding Key="Down" Command="{Binding NextCommand}"/>
+                            <KeyBinding Key="Up" Command="{Binding PreviousCommand}"/>
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <TextBlock DockPanel.Dock="Bottom" Text="↑ ↓ to choose · Enter to run · Esc to close" Style="{StaticResource MutedText}" FontSize="11" Margin="8,6,0,2"/>
+                    <ListBox ItemsSource="{Binding Results}" SelectedItem="{Binding Selected}" SelectionChanged="OnQuickAccessSelectionChanged" Focusable="False">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                <Setter Property="Focusable" Value="False"/>
+                                <Setter Property="Cursor" Value="Hand"/>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Background="Transparent">
+                                    <DockPanel.InputBindings>
+                                        <MouseBinding Gesture="LeftClick" Command="{Binding DataContext.RunCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"/>
+                                    </DockPanel.InputBindings>
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" Style="{StaticResource Glyph}" Foreground="{DynamicResource AccentBrush}" Width="28"/>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Shortcut}" Style="{StaticResource MutedText}" FontSize="12" VerticalAlignment="Center" MinWidth="84" TextAlignment="Right"/>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Group}" Style="{StaticResource MutedText}" FontSize="12" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

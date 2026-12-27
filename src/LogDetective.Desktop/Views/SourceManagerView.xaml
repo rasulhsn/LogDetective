@@ -80,7 +80,7 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Grid Margin="10,8,10,6">
+    <Grid Margin="16,12,16,10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -93,11 +93,10 @@
 
         <DockPanel Grid.Row="0" Grid.ColumnSpan="3" Margin="0,0,0,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="+ Add files…" Command="{Binding AddFilesCommand}"/>
-                <Button Content="+ Add folder…" Command="{Binding AddFolderCommand}"/>
+                <Button controls:Look.Icon="{x:Static controls:Icons.File}" Content="Add files…" Command="{Binding AddFilesCommand}"/>
+                <Button controls:Look.Icon="{x:Static controls:Icons.Folder}" Content="Add folder…" Command="{Binding AddFolderCommand}"/>
                 <Menu VerticalAlignment="Center" Background="Transparent" Margin="2,0,0,0">
-                    <MenuItem Header="+ Add source ▾" ItemsSource="{Binding SourceTypes}" Padding="10,5"
-                              BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                    <MenuItem Header="Add source ▾" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Background="{DynamicResource PanelBackgroundBrush}" ItemsSource="{Binding SourceTypes}">
                         <MenuItem.ItemContainerStyle>
                             <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
                                 <Setter Property="Header" Value="{Binding DisplayName}"/>
@@ -130,7 +129,7 @@
         <ScrollViewer Grid.Row="1" Grid.Column="2" VerticalScrollBarVisibility="Auto"
                       Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
             <StackPanel MaxWidth="900" HorizontalAlignment="Left" MinWidth="560">
-                <Border Background="{DynamicResource WarningBannerBrush}" CornerRadius="3" Padding="10,6" Margin="0,0,0,10"
+                <Border Background="{DynamicResource WarningBannerBrush}" CornerRadius="6" Padding="12,6" Margin="0,0,0,10"
                         Visibility="{Binding SecurityNotice, Converter={StaticResource NullToVisibility}}">
                     <TextBlock Text="{Binding SecurityNotice}" TextWrapping="Wrap"/>
                 </Border>
@@ -160,8 +159,8 @@
                             <DataGrid ItemsSource="{Binding MappingRows}" MaxHeight="320" CanUserAddRows="False" CanUserDeleteRows="False"
                                       HeadersVisibility="Column" SelectionMode="Single">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Column" Binding="{Binding Column}" Width="*" IsReadOnly="True"/>
-                                    <DataGridTextColumn Header="Type" Binding="{Binding DataType}" Width="140" IsReadOnly="True"/>
+                                    <DataGridTextColumn Header="Column" Binding="{Binding Column}" Width="*" IsReadOnly="True" ElementStyle="{StaticResource CellText}"/>
+                                    <DataGridTextColumn Header="Type" Binding="{Binding DataType}" Width="140" IsReadOnly="True" ElementStyle="{StaticResource CellText}"/>
                                     <DataGridTemplateColumn Header="Log Detective field" Width="220">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
@@ -179,12 +178,18 @@
 
                         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                             <Button Content="Save" Style="{StaticResource AccentButton}" Command="{Binding SaveCommand}" MinWidth="80"/>
-                            <Button Content="Test connection" Command="{Binding TestCommand}" MinWidth="80"/>
-                            <Button Content="Duplicate" Command="{Binding DuplicateCommand}"/>
-                            <Button Content="Remove" Command="{Binding RemoveCommand}"/>
+                            <Button controls:Look.Icon="{x:Static controls:Icons.Link}" Content="Test connection" Command="{Binding TestCommand}" MinWidth="80"/>
+                            <Button controls:Look.Icon="{x:Static controls:Icons.Copy}" Content="Duplicate" Command="{Binding DuplicateCommand}"/>
+                            <Button Content="Prepare search index" Command="{Binding BuildIndexCommand}" Visibility="{Binding CanIndex, Converter={StaticResource BoolToVisibility}}"
+                                    ToolTip="Large files are also indexed while they are searched. This does it now, so the first search is fast too."/>
+                            <Button controls:Look.Icon="{x:Static controls:Icons.Delete}" Content="Remove" Command="{Binding RemoveCommand}"/>
                             <ProgressBar IsIndeterminate="True" Width="80" Height="4" Margin="10,0" VerticalAlignment="Center"
                                          Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}"/>
                         </StackPanel>
+                        <DockPanel Margin="0,8,0,0" Visibility="{Binding BuildIndexCommand.IsRunning, Converter={StaticResource BoolToVisibility}}">
+                            <Button DockPanel.Dock="Right" Content="Stop" Command="{Binding BuildIndexCancelCommand}"/>
+                            <ProgressBar Value="{Binding IndexPercent, Mode=OneWay}" Height="6" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        </DockPanel>
                     </StackPanel>
                 </Border>
 

@@ -1,8 +1,7 @@
 using System.Text.Json;
 using LogDetective.Application.Common;
-using LogDetective.Application.Sources;
 
-namespace LogDetective.Infrastructure.Databases.Mapping;
+namespace LogDetective.Application.Sources;
 
 /// <summary>
 /// Maps database columns to normalized log fields (FR-020). Stored as a JSON object
@@ -10,6 +9,9 @@ namespace LogDetective.Infrastructure.Databases.Mapping;
 /// </summary>
 public sealed class ColumnMapping
 {
+    /// <summary>Setting that a source has when the user must confirm the mapping.</summary>
+    public const string ConfirmedSetting = "mappingConfirmed";
+
     public const string Timestamp = "Timestamp";
     public const string Severity = "SeverityText";
     public const string Body = "Body";

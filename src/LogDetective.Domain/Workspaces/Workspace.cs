@@ -1,3 +1,8 @@
+using LogDetective.Domain.Detection;
+using LogDetective.Domain.Fields;
+using LogDetective.Domain.Parsing;
+using LogDetective.Domain.Relationships;
+using LogDetective.Domain.Sequences;
 using LogDetective.Domain.Sources;
 
 namespace LogDetective.Domain.Workspaces;
@@ -27,6 +32,22 @@ public sealed record Workspace
 
     /// <summary>Fingerprints of error groups the user chose to ignore. Records are never deleted (FR-078).</summary>
     public IReadOnlyList<string> IgnoredErrorFingerprints { get; init; } = [];
+
+    public IReadOnlyList<ParserProfile> ParserProfiles { get; init; } = [];
+
+    public IReadOnlyList<VirtualField> VirtualFields { get; init; } = [];
+
+    public IReadOnlyList<CorrelationRule> CorrelationRules { get; init; } = CorrelationRule.Standard;
+
+    public RelationshipSettings Relationships { get; init; } = new();
+
+    public IReadOnlyList<SequencePattern> SequencePatterns { get; init; } = [];
+
+    public IReadOnlyList<DetectionRule> DetectionRules { get; init; } = [];
+
+    public IReadOnlyList<DetectorSettings> Detectors { get; init; } = [];
+
+    public ViewPreferences View { get; init; } = new();
 
     public static Workspace Create(string name, DateTimeOffset now, string? description = null)
     {

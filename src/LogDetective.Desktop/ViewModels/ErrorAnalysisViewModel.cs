@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LogDetective.Application.ErrorAnalysis;
+using LogDetective.Desktop.Converters;
 using LogDetective.Desktop.Navigation;
 using LogDetective.Desktop.Services;
 using LogDetective.Domain.Analysis;
@@ -101,7 +102,7 @@ public sealed partial class ErrorAnalysisViewModel(
                 ResultAccuracy.ExactLocal => $"Exact for the {snapshot.Length:N0} records in the current results.",
                 _ => $"Partial: {results.AccuracyReason ?? "the results are incomplete."} Counts cover the {snapshot.Length:N0} records received.",
             };
-            Summary = $"{accumulator.ErrorRecordCount:N0} error records in {groups.Count:N0} groups (deterministic fingerprinting).";
+            Summary = $"{CountedConverter.Of(accumulator.ErrorRecordCount, "error record")} in {CountedConverter.Of(groups.Count, "group")}.";
             Rebuild(groups);
         }
         finally
@@ -136,7 +137,7 @@ public sealed partial class ErrorAnalysisViewModel(
         SelectedRecord = GroupRecords.FirstOrDefault();
         RecordsNote = _accumulator.IsTruncated(value.Group.Fingerprint)
             ? $"Showing the first {GroupRecords.Count:N0} of {value.Group.Count:N0} records."
-            : $"{GroupRecords.Count:N0} records.";
+            : $"{CountedConverter.Of(GroupRecords.Count, "record")}.";
     }
 
     [RelayCommand]

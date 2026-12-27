@@ -12,11 +12,15 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Serilog;
 using Serilog.Events;
+using Serilog.Extensions.Logging;
 
 namespace LogDetective.Desktop;
 
 public partial class App : System.Windows.Application
 {
+    /// <summary>Starts without plugins, to recover from one that causes trouble.</summary>
+    private const string NoPlugins = "--no-plugins";
+
     private ServiceProvider? _services;
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -41,6 +45,11 @@ public partial class App : System.Windows.Application
             services.AddLogDetectiveDesktop();
             services.AddLogDetectiveApplication();
             services.AddLogDetectiveInfrastructure(paths);
+            using (var startup = new SerilogLoggerFactory())
+            {
+                services.AddLogDetectivePlugins(paths, startup.CreateLogger("Plugins"), enabled: !e.Args.Contains(NoPlugins));
+            }
+
             _services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
 
             await _services.GetRequiredService<SettingsState>().LoadAsync(CancellationToken.None);
@@ -49,7 +58,7 @@ public partial class App : System.Windows.Application
             MainWindow = window;
             window.Show();
 
-            await _services.GetRequiredService<MainViewModel>().InitializeAsync(e.Args);
+            await _services.GetRequiredService<MainViewModel>().InitializeAsync(e.Args.Where(a => a != NoPlugins).ToList());
             Log.Information("Log Detective started (data directory {DataDirectory})", paths.DataDirectory);
         }
         catch (Exception ex)

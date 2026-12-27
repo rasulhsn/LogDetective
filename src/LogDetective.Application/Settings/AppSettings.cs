@@ -1,3 +1,5 @@
+using LogDetective.Application.Masking;
+
 namespace LogDetective.Application.Settings;
 
 /// <summary>User preferences persisted locally.</summary>
@@ -22,10 +24,18 @@ public sealed record AppSettings
 
     public string? LastWorkspaceId { get; init; }
 
+    /// <summary>Disk space for the search indexes of large files. 0 switches them off.</summary>
+    public int MaxIndexMegabytes { get; init; } = 1024;
+
     public bool WarnBeforeSensitiveExport { get; init; } = true;
 
-    /// <summary>AI features are optional and disabled by default (FR-093).</summary>
-    public bool AiEnabled { get; init; }
+    /// <summary>The navigation on the left shows names next to the icons.</summary>
+    public bool ShowNavigationNames { get; init; } = true;
+
+    /// <summary>The panel with sources, saved queries, bookmarks and recent files is open.</summary>
+    public bool ShowSidePanel { get; init; } = true;
+
+    public MaskingOptions Masking { get; init; } = new();
 }
 
 public enum AppTheme

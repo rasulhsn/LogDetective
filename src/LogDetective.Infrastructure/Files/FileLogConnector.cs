@@ -1,14 +1,16 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Threading.Channels;
 using LogDetective.Application.Abstractions;
 using LogDetective.Application.Common;
 using LogDetective.Application.Sources;
 using LogDetective.Domain.Logs;
+using LogDetective.Domain.Parsing;
 using LogDetective.Domain.Queries;
 using LogDetective.Domain.Sources;
+using LogDetective.Infrastructure.Common;
+using LogDetective.Infrastructure.Files.Indexing;
 using LogDetective.Infrastructure.Files.Parsing;
 using LogDetective.Infrastructure.Files.Reading;
 using LogDetective.Infrastructure.Files.Tail;
@@ -20,12 +22,16 @@ namespace LogDetective.Infrastructure.Files;
 /// Local file connector: plain text, JSON Lines, JSON arrays, CSV, gzip and zip (FR-007..015).
 /// Files are streamed record by record; nothing is loaded whole into memory. All filtering is local.
 /// </summary>
-public sealed class FileLogConnector(FileConnectorOptions options, TimeProvider time, ILogger<FileLogConnector> logger)
-    : ILiveTailConnector, IConfigurableConnector
+public sealed class FileLogConnector(
+    FileConnectorOptions options, ParserFactory parsers, FileIndexStore indexes, TimeProvider time, ILogger<FileLogConnector> logger)
+    : ILiveTailConnector, IConfigurableConnector, ISourceIndexer
 {
+    private readonly IndexedFileReader _indexed = new(indexes, options);
+
     public string? SecurityNotice => null;
 
-    public IReadOnlyList<SettingDescriptor> Settings { get; } =
+    // Built on every read: the list of formats includes the parser profiles of the open workspace.
+    public IReadOnlyList<SettingDescriptor> Settings =>
     [
         new SettingDescriptor
         {
@@ -35,7 +41,7 @@ public sealed class FileLogConnector(FileConnectorOptions options, TimeProvider 
         new SettingDescriptor
         {
             Key = FileSourceSettings.Parser, Label = "Format", Kind = SettingKind.Choice, DefaultValue = "auto", Group = "Parsing",
-            Options = [.. ParserFactory.Available.Select(p => new SettingOption(p.Id, p.DisplayName))],
+            Options = [.. parsers.Available.Select(p => new SettingOption(p.Id, p.DisplayName))],
         },
         new SettingDescriptor
         {
@@ -79,6 +85,7 @@ public sealed class FileLogConnector(FileConnectorOptions options, TimeProvider 
         SupportsStableOrdering = true,
         SupportsRegex = true,
         SupportsFullTextSearch = true,
+        SupportsSubstringSearch = true,
         SupportsTimeFiltering = true,
         SupportsSeverityFiltering = true,
     };
@@ -101,9 +108,11 @@ public sealed class FileLogConnector(FileConnectorOptions options, TimeProvider 
         }
 
         var parser = configuration.Get(FileSourceSettings.Parser);
-        if (parser is not null && ParserFactory.Available.All(p => p.Id != parser) && parser != "json")
+        if (parser is not null && !parsers.IsKnown(parser) && parser != "json")
         {
-            errors.Add($"Unknown parser '{parser}'.");
+            errors.Add(parser.StartsWith(ParserProfile.SettingPrefix, StringComparison.Ordinal)
+                ? "The parser profile of this source no longer exists. Choose another format."
+                : $"Unknown parser '{parser}'.");
         }
 
         var encoding = configuration.Get(FileSourceSettings.Encoding);
@@ -121,13 +130,9 @@ public sealed class FileLogConnector(FileConnectorOptions options, TimeProvider 
 
         if (configuration.Get(FileSourceSettings.RecordStartPattern) is { } pattern)
         {
-            try
+            if (SafeRegex.Validate(pattern) is { } problem)
             {
-                _ = new Regex(pattern);
-            }
-            catch (ArgumentException ex)
-            {
-                errors.Add($"Invalid record start pattern: {ex.Message}");
+                errors.Add($"Invalid record start pattern: {problem}");
             }
         }
 
@@ -185,7 +190,7 @@ public sealed class FileLogConnector(FileConnectorOptions options, TimeProvider 
             properties["encodingExplanation"] = prepared.Encoding.Reason;
 
             var count = 0;
-            await foreach (var entry in ReadInputAsync("metadata", 0, prepared, configuration, cancellationToken))
+            await foreach (var entry in ReadInputAsync("metadata", 0, prepared, configuration, null, cancellationToken))
             {
                 foreach (var key in entry.Attributes.Keys)
                 {
@@ -222,7 +227,7 @@ public sealed class FileLogConnector(FileConnectorOptions options, TimeProvider 
                 "Reading input {Index} with parser {Parser} ({Confidence:P0}) and encoding {Encoding}",
                 index, prepared.Format.ParserId, prepared.Format.Confidence, prepared.Encoding.Name);
 
-            await foreach (var entry in ReadInputAsync(sourceId, index, prepared, configuration, cancellationToken))
+            await foreach (var entry in ReadInputAsync(sourceId, index, prepared, configuration, query.Hints, cancellationToken))
             {
                 yield return entry;
             }
@@ -244,31 +249,11 @@ public sealed class FileLogConnector(FileConnectorOptions options, TimeProvider 
                 "Live tail needs at least one uncompressed file.");
         }
 
-        var channel = Channel.CreateBounded<TailEvent>(new BoundedChannelOptions(1024)
+        var followers = inputs.Select((input, index) => new Func<ChannelWriter<TailEvent>, CancellationToken, Task>((writer, stop) =>
+            new FileTailer(input, index, sourceId, configuration, tailOptions, CreateContext, parsers, options, logger).RunAsync(writer, stop)));
+        await foreach (var item in TailStreams.MergeAsync(followers, cancellationToken))
         {
-            FullMode = BoundedChannelFullMode.Wait,
-            SingleReader = true,
-        });
-
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var tasks = inputs.Select((input, index) => Task.Run(async () =>
-        {
-            var tailer = new FileTailer(input, index, sourceId, configuration, tailOptions, CreateContext, options, logger);
-            await tailer.RunAsync(channel.Writer, cts.Token);
-        }, cts.Token)).ToArray();
-
-        _ = Task.WhenAll(tasks).ContinueWith(t => channel.Writer.TryComplete(t.Exception?.GetBaseException()), TaskScheduler.Default);
-
-        try
-        {
-            await foreach (var item in channel.Reader.ReadAllAsync(cancellationToken))
-            {
-                yield return item;
-            }
-        }
-        finally
-        {
-            await cts.CancelAsync();
+            yield return item;
         }
     }
 
@@ -277,6 +262,7 @@ public sealed class FileLogConnector(FileConnectorOptions options, TimeProvider 
         int index,
         PreparedInput prepared,
         LogSourceConfiguration configuration,
+        LogQuery? hints,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var context = CreateContext(sourceId, index, prepared.Input, configuration);
@@ -291,13 +277,22 @@ public sealed class FileLogConnector(FileConnectorOptions options, TimeProvider 
             yield break;
         }
 
-        var parser = ParserFactory.Create(prepared.Format, configuration.Get(FileSourceSettings.RecordStartPattern));
+        if (prepared.Input.IsTailable)
+        {
+            await foreach (var entry in _indexed.ReadAsync(Reading(prepared, context, configuration), hints, cancellationToken))
+            {
+                yield return entry;
+            }
+
+            yield break;
+        }
+
+        var parser = parsers.Create(prepared.Format, configuration.Get(FileSourceSettings.RecordStartPattern));
         var aggregator = new MultilineAggregator(parser, options.MaxRecordLines, options.MaxRecordChars);
-        using var reader = prepared.OpenReader();
+        using var reader = prepared.OpenReader(options.MaxRecordChars + 1);
         long lineNumber = 0;
         while (await reader.ReadLineAsync(cancellationToken) is { } line)
         {
-            // ReadLineAsync serves buffered lines without observing the token; check it explicitly.
             cancellationToken.ThrowIfCancellationRequested();
             lineNumber++;
             if (aggregator.Push(line, lineNumber) is { } record && parser.Parse(record, context) is { } entry)
@@ -310,6 +305,40 @@ public sealed class FileLogConnector(FileConnectorOptions options, TimeProvider 
         {
             yield return lastEntry;
         }
+    }
+
+    private FileReading Reading(PreparedInput prepared, ParseContext context, LogSourceConfiguration configuration)
+    {
+        var pattern = configuration.Get(FileSourceSettings.RecordStartPattern);
+        return new FileReading(prepared, context, () => parsers.Create(prepared.Format, pattern), pattern);
+    }
+
+    public async Task<IndexResult> BuildIndexAsync(LogSourceConfiguration configuration, IProgress<IndexProgress> progress, CancellationToken cancellationToken)
+    {
+        var inputs = ResolveInputs(configuration).Select(i => (Input: i, Size: i.IsTailable ? new FileInfo(i.PhysicalPath).Length : 0)).ToList();
+        var (total, done, indexed) = (inputs.Sum(i => i.Size), 0L, 0);
+        foreach (var (input, size) in inputs.Where(i => i.Input.IsTailable))
+        {
+            var prepared = await PreparedInput.PrepareAsync(input, configuration, cancellationToken);
+            var before = done;
+            var position = new PositionProgress(p => progress.Report(new IndexProgress(input.DisplayName, before + Math.Min(p, size), total)));
+            var context = CreateContext("index", 0, input, configuration);
+            if (!prepared.IsJsonArray && await _indexed.BuildAsync(Reading(prepared, context, configuration), position, cancellationToken))
+            {
+                indexed++;
+            }
+
+            done += size;
+            progress.Report(new IndexProgress(input.DisplayName, done, total));
+        }
+
+        return new IndexResult(indexed, inputs.Count - indexed);
+    }
+
+    /// <summary>Unlike <see cref="Progress{T}"/> it reports at once and in order.</summary>
+    private sealed class PositionProgress(Action<long> report) : IProgress<long>
+    {
+        public void Report(long value) => report(value);
     }
 
     private static async IAsyncEnumerable<LogEntry> ReadJsonArrayAsync(

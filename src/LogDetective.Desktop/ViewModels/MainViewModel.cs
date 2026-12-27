@@ -1,10 +1,14 @@
 using System.IO;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LogDetective.Application.Abstractions;
 using LogDetective.Application.Settings;
+using LogDetective.Desktop.Controls;
 using LogDetective.Desktop.Navigation;
 using LogDetective.Desktop.Services;
+using LogDetective.Desktop.ViewModels.Definitions;
+using LogDetective.Desktop.ViewModels.Investigation;
 using LogDetective.Domain.Workspaces;
 using Microsoft.Extensions.Logging;
 
@@ -33,7 +37,10 @@ public sealed partial class MainViewModel : ObservableObject
         _logger = logger;
         Session = session;
         Explorer = explorer;
+        Home = home;
         home.Shell = this;
+        Navigation = CreateNavigation();
+        QuickAccess = new CommandPaletteViewModel(QuickAccessItems);
         _navigation.Navigated += (_, page) => CurrentPage = page;
         Session.PropertyChanged += (_, e) =>
         {
@@ -48,21 +55,97 @@ public sealed partial class MainViewModel : ObservableObject
 
     public LogExplorerViewModel Explorer { get; }
 
+    public HomeViewModel Home { get; }
+
     public string WorkspaceName => Session.Current?.Name ?? "No workspace";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsHome), nameof(IsExplorer), nameof(IsErrors), nameof(IsCorrelation), nameof(IsSources), nameof(IsSettings), nameof(IsAnalytics), nameof(IsComparison), nameof(IsNotes))]
+    [NotifyPropertyChangedFor(nameof(RunPage), nameof(CancelPage), nameof(ExportPage))]
     private object? currentPage;
 
-    public bool IsHome => CurrentPage is HomeViewModel;
-    public bool IsExplorer => CurrentPage is LogExplorerViewModel;
-    public bool IsErrors => CurrentPage is ErrorAnalysisViewModel;
-    public bool IsCorrelation => CurrentPage is CorrelationViewModel;
-    public bool IsSources => CurrentPage is SourceManagerViewModel;
-    public bool IsSettings => CurrentPage is SettingsViewModel;
-    public bool IsAnalytics => CurrentPage is AnalyticsViewModel;
-    public bool IsComparison => CurrentPage is ComparisonViewModel;
-    public bool IsNotes => CurrentPage is NotesViewModel;
+    // Pages without a main action of their own leave the shortcuts to the explorer.
+    private IRunnablePage Runnable => CurrentPage as IRunnablePage ?? Explorer;
+
+    public ICommand RunPage => Runnable.RunPage;
+
+    public ICommand CancelPage => Runnable.CancelPage;
+
+    public ICommand ExportPage => Runnable.ExportPage ?? Explorer.ExportAllCommand;
+
+    /// <summary>All pages in the order of an investigation.</summary>
+    public IReadOnlyList<PageGroup> Navigation { get; }
+
+    public CommandPaletteViewModel QuickAccess { get; }
+
+    public bool ShowNavigationNames => _settings.Current.ShowNavigationNames;
+
+    public bool ShowSidePanel => _settings.Current.ShowSidePanel;
+
+    partial void OnCurrentPageChanged(object? value)
+    {
+        foreach (var link in Navigation.SelectMany(g => g.Pages))
+        {
+            link.IsCurrent = link.Page == value?.GetType();
+        }
+    }
+
+    private IReadOnlyList<PageGroup> CreateNavigation() =>
+    [
+        new(null,
+        [
+            new("Home", Icons.Home, "Workspaces, recent files and first steps", null, typeof(HomeViewModel), GoHomeCommand),
+        ]),
+        new("SEARCH",
+        [
+            new("Log Explorer", Icons.Search, "Search, filter and follow records", "Ctrl+1", typeof(LogExplorerViewModel), GoExplorerCommand),
+            new("Query", Icons.Code, "Ask questions in LDQL, as text or in the visual builder", "Ctrl+8", typeof(QueryViewModel), GoQueryCommand),
+            new("Patterns", Icons.Steps, "Find processes that stop, repeat or run in the wrong order", "Ctrl+9", typeof(PatternsViewModel), GoPatternsCommand),
+        ]),
+        new("ANALYZE",
+        [
+            new("Investigate", Icons.Flow, "Transactions as waterfall, sequence, service map, timeline and time machine", "Ctrl+I", typeof(InvestigationViewModel), GoInvestigationCommand),
+            new("Findings", Icons.Bulb, "Automatic checks of the loaded records", "Ctrl+J", typeof(FindingsViewModel), GoFindingsCommand),
+            new("Error Analysis", Icons.Bug, "Errors grouped by their cause", "Ctrl+2", typeof(ErrorAnalysisViewModel), GoErrorsCommand),
+            new("Correlation", Icons.Link, "Everything that shares one identifier, across all sources", "Ctrl+3", typeof(CorrelationViewModel), GoCorrelationCommand),
+            new("Analytics", Icons.Chart, "Volume, levels, services and most frequent messages", "Ctrl+5", typeof(AnalyticsViewModel), GoAnalyticsCommand),
+            new("Compare", Icons.Compare, "What differs between two sources", "Ctrl+6", typeof(ComparisonViewModel), GoComparisonCommand),
+        ]),
+        new("DOCUMENT",
+        [
+            new("Notes", Icons.Note, "Write down what you find", "Ctrl+7", typeof(NotesViewModel), GoNotesCommand),
+            new("Report", Icons.Report, "Investigation report as HTML or PDF", "Ctrl+R", typeof(ReportViewModel), GoReportCommand),
+        ]),
+        new("SET UP",
+        [
+            new("Sources", Icons.Source, "Files, databases, log servers and containers", "Ctrl+4", typeof(SourceManagerViewModel), GoSourcesCommand),
+            new("Definitions", Icons.Sliders, "Formats, virtual fields, correlation and detection rules", "Ctrl+0", typeof(DefinitionsViewModel), GoDefinitionsCommand),
+            new("Settings", Icons.Settings, "Appearance, limits, masking and plugins", null, typeof(SettingsViewModel), GoSettingsCommand),
+        ]),
+    ];
+
+    private IEnumerable<PaletteItem> QuickAccessItems()
+    {
+        var pages = Navigation.SelectMany(g => g.Pages).Select(p => new PaletteItem(p.Title, "Page", p.Icon, p.Shortcut, p.Open));
+        PaletteItem[] commands =
+        [
+            new("Open files…", "Command", Icons.File, "Ctrl+O", OpenFilesCommand),
+            new("Open folder…", "Command", Icons.Folder, "Ctrl+Shift+O", OpenFolderCommand),
+            new("Search, run or analyze", "Command", Icons.Play, "F5", RunPage),
+            new("Export…", "Command", Icons.Export, "Ctrl+E", ExportPage),
+            new("Start live tail", "Command", Icons.Play, null, Explorer.StartTailCommand),
+            new("Stop live tail", "Command", Icons.Stop, null, Explorer.StopTailCommand),
+            new("Reset filters", "Command", Icons.Reset, null, Explorer.ResetFiltersCommand),
+            new("Save current query…", "Command", Icons.Save, null, Explorer.SaveQueryCommand),
+            new("Switch theme", "Command", Icons.Theme, "Ctrl+T", ToggleThemeCommand),
+            new("Show or hide the side panel", "Command", Icons.Panel, "Ctrl+B", ToggleSidePanelCommand),
+            new("New workspace…", "Workspace", Icons.Add, null, NewWorkspaceCommand),
+            new("Rename workspace…", "Workspace", Icons.Edit, null, RenameWorkspaceCommand),
+            new("Import workspace…", "Workspace", Icons.Import, null, ImportWorkspaceCommand),
+            new("Export workspace…", "Workspace", Icons.Export, null, ExportWorkspaceCommand),
+        ];
+        var queries = Session.SavedQueries.Select(q => new PaletteItem(q.Name, "Saved query", Icons.Code, null, ApplySavedQueryCommand, q));
+        return [.. pages, .. commands, .. queries];
+    }
 
     public async Task InitializeAsync(IReadOnlyList<string> startupPaths)
     {
@@ -94,6 +177,12 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand] private void GoAnalytics() => _navigation.NavigateTo<AnalyticsViewModel>();
     [RelayCommand] private void GoComparison() => _navigation.NavigateTo<ComparisonViewModel>();
     [RelayCommand] private void GoNotes() => _navigation.NavigateTo<NotesViewModel>();
+    [RelayCommand] private void GoQuery() => _navigation.NavigateTo<QueryViewModel>();
+    [RelayCommand] private void GoPatterns() => _navigation.NavigateTo<PatternsViewModel>();
+    [RelayCommand] private void GoInvestigation() => _navigation.NavigateTo<InvestigationViewModel>();
+    [RelayCommand] private void GoFindings() => _navigation.NavigateTo<FindingsViewModel>();
+    [RelayCommand] private void GoReport() => _navigation.NavigateTo<ReportViewModel>();
+    [RelayCommand] private void GoDefinitions() => _navigation.NavigateTo<DefinitionsViewModel>();
 
     // ---- Opening files -----------------------------------------------------------------------------------------
 
@@ -246,8 +335,7 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        _navigation.NavigateTo<LogExplorerViewModel>();
-        await Explorer.ApplyDefinitionAsync(query.Definition);
+        await OpenDefinitionAsync(query.Definition);
     }
 
     [RelayCommand]
@@ -278,8 +366,19 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
+        await OpenDefinitionAsync(item.Query);
+    }
+
+    private async Task OpenDefinitionAsync(QueryDefinition definition)
+    {
+        if (definition.Ldql is { } ldql)
+        {
+            await _navigation.NavigateTo<QueryViewModel>().OpenAsync(ldql, run: true);
+            return;
+        }
+
         _navigation.NavigateTo<LogExplorerViewModel>();
-        await Explorer.ApplyDefinitionAsync(item.Query);
+        await Explorer.ApplyDefinitionAsync(definition);
     }
 
     [RelayCommand]
@@ -314,6 +413,19 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var next = _settings.Current.Theme == AppTheme.Dark ? AppTheme.Light : AppTheme.Dark;
         await _settings.SaveAsync(_settings.Current with { Theme = next }, CancellationToken.None);
+    }
+
+    [RelayCommand]
+    private Task ToggleNavigationNamesAsync() => SaveLayoutAsync(_settings.Current with { ShowNavigationNames = !ShowNavigationNames });
+
+    [RelayCommand]
+    private Task ToggleSidePanelAsync() => SaveLayoutAsync(_settings.Current with { ShowSidePanel = !ShowSidePanel });
+
+    private async Task SaveLayoutAsync(AppSettings settings)
+    {
+        await _settings.SaveAsync(settings, CancellationToken.None);
+        OnPropertyChanged(nameof(ShowNavigationNames));
+        OnPropertyChanged(nameof(ShowSidePanel));
     }
 
     [RelayCommand]

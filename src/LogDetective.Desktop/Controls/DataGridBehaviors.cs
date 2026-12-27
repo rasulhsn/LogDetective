@@ -32,7 +32,15 @@ public static class DataGridBehaviors
         }
 
         grid.Sorting += OnSorting;
-        grid.Loaded += (_, _) => AttachColumnChooser(grid);
+        grid.Loaded += OnLoaded;
+    }
+
+    private static void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        // A page is shown again with the same grid, which keeps its column chooser.
+        var grid = (DataGrid)sender;
+        grid.Loaded -= OnLoaded;
+        AttachColumnChooser(grid);
     }
 
     private static void OnSorting(object sender, DataGridSortingEventArgs e)

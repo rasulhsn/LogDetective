@@ -5,6 +5,9 @@ namespace LogDetective.Desktop.Services;
 
 public static class UiDispatcher
 {
+    /// <summary>How long a stream of results may work before it lets the window handle input and draw.</summary>
+    public static readonly TimeSpan Slice = TimeSpan.FromMilliseconds(15);
+
     /// <summary>
     /// Yields to the dispatcher below input and render priority, so a stream of result batches never starves
     /// rendering or user input (NFR-002).

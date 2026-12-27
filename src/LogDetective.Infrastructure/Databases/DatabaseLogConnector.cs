@@ -12,7 +12,6 @@ using LogDetective.Application.Sources;
 using LogDetective.Domain.Logs;
 using LogDetective.Domain.Queries;
 using LogDetective.Domain.Sources;
-using LogDetective.Infrastructure.Databases.Mapping;
 using LogDetective.Infrastructure.Databases.QueryExecution;
 using LogDetective.Infrastructure.Files.Parsing;
 using Microsoft.Extensions.Logging;
@@ -43,14 +42,14 @@ public abstract class DatabaseLogConnector(
     public LogSourceCapabilities Capabilities { get; } = new()
     {
         SupportsPagination = true,
-        SupportsServerSideFiltering = true,
+        SupportsIdentifierSearch = true,
         SupportsFullTextSearch = true,
+        SupportsSubstringSearch = true,
         SupportsTimeFiltering = true,
         SupportsSeverityFiltering = true,
         SupportsFieldDiscovery = true,
         SupportsStableOrdering = true,
         DefaultLookback = TimeSpan.FromHours(24),
-        ServerSideFilterFields = new HashSet<string> { WellKnownFields.TraceId, WellKnownFields.CorrelationId, WellKnownFields.SpanId },
     };
 
     public string? SecurityNotice =>

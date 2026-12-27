@@ -1,0 +1,130 @@
+<UserControl x:Class="LogDetective.Desktop.Views.FindingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:LogDetective.Desktop.Controls"
+             xmlns:views="clr-namespace:LogDetective.Desktop.Views">
+    <Grid Margin="16,12,16,10">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="400"/><ColumnDefinition Width="8"/><ColumnDefinition Width="280"/></Grid.ColumnDefinitions>
+        <StackPanel Grid.ColumnSpan="3">
+            <DockPanel>
+                <Button controls:Look.Icon="{x:Static controls:Icons.Refresh}" Content="Check again" Command="{Binding AnalyzeCommand}" ToolTip="F5. Uses the records in the Log Explorer."/>
+                <Button Content="Cancel" Command="{Binding AnalyzeCancelCommand}" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}"/>
+                <TextBlock Text="{Binding Status}" Style="{StaticResource PageStatusText}" Margin="8,0"/>
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Notes}" Style="{StaticResource ProblemList}"/>
+        </StackPanel>
+
+        <TabControl x:Name="Tabs" Grid.Row="1" Margin="0,4,0,0">
+            <TabItem Header="Findings">
+                <Grid Margin="4">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/><RowDefinition Height="3*" MinHeight="120"/><RowDefinition Height="5"/><RowDefinition Height="Auto"/><RowDefinition Height="2*" MinHeight="100"/>
+                    </Grid.RowDefinitions>
+                    <ListBox ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}" BorderThickness="0" Background="Transparent">
+                        <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Text}" Margin="4,0"/></DataTemplate></ListBox.ItemTemplate>
+                    </ListBox>
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Findings}" SelectedItem="{Binding Selected}" SelectionMode="Single" IsReadOnly="False">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Report" Width="68" MinWidth="68">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><CheckBox IsChecked="{Binding IsIncluded, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" ToolTip="Include in reports"/></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Severity" Binding="{Binding Finding.Severity}" Width="105" MinWidth="105" IsReadOnly="True">
+                                <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource KindText}"/></DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Finding" Binding="{Binding Finding.Title}" Width="*" MinWidth="200" IsReadOnly="True" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="Basis" Binding="{Binding Basis}" Width="120" IsReadOnly="True" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="Start" Binding="{Binding Finding.Start, Converter={StaticResource LocalTime}}" Width="170" IsReadOnly="True" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="Records" Binding="{Binding Finding.EvidenceCount, StringFormat=N0}" Width="80" MinWidth="80" IsReadOnly="True" ElementStyle="{StaticResource CellText}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <GridSplitter Grid.Row="2" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
+                    <StackPanel Grid.Row="3" Margin="4" Visibility="{Binding Selected, Converter={StaticResource NullToVisibility}}">
+                        <TextBlock Text="{Binding Selected.Finding.Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Selected.Finding.Description}" TextWrapping="Wrap" Margin="0,2"/>
+                        <TextBlock Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap">
+                            <Run Text="{Binding Selected.BasisHelp, Mode=OneWay}"/> <Run Text="{Binding Selected.Finding.DetectorName, Mode=OneWay, StringFormat='Check: {0}'}"/>
+                        </TextBlock>
+                        <WrapPanel Margin="0,2,0,0">
+                            <Button controls:Look.Icon="{x:Static controls:Icons.Flow}" Content="Show transaction" Command="{Binding InvestigateCommand}" ToolTip="Opens the transaction of the selected record in the visual investigation"/>
+                            <Button controls:Look.Icon="{x:Static controls:Icons.Search}" Content="Open records in Log Explorer" Command="{Binding OpenEvidenceCommand}"/>
+                            <Button controls:Look.Icon="{x:Static controls:Icons.Note}" Content="Add to notes" Command="{Binding AddToNotesCommand}"/>
+                        </WrapPanel>
+                    </StackPanel>
+                    <DataGrid Grid.Row="4" ItemsSource="{Binding Selected.Finding.Evidence}" SelectedItem="{Binding SelectedEntry}" SelectionMode="Single">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Time" Binding="{Binding Timestamp, Converter={StaticResource LocalTime}}" Width="170" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="Level" Binding="{Binding Severity}" Width="95" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="Service" Binding="{Binding ServiceName}" Width="110" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="Message" Binding="{Binding Body, Converter={StaticResource FirstLine}}" Width="*" MinWidth="200" ElementStyle="{StaticResource CellText}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Message patterns">
+                <DockPanel Margin="4">
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="2,2,2,4"
+                               Text="Similar messages are grouped into one pattern; &lt;*&gt; stands for the parts that vary."/>
+                    <TextBox DockPanel.Dock="Top" Style="{StaticResource SearchBox}" Tag="Find in patterns" Text="{Binding TemplateFilter, UpdateSourceTrigger=PropertyChanged}"/>
+                    <DataGrid ItemsSource="{Binding Templates}" SelectedItem="{Binding SelectedTemplate}" SelectionMode="Single">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Records" Binding="{Binding Count, StringFormat=N0}" Width="80" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="Errors" Binding="{Binding Errors, StringFormat=N0}" Width="70" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="Pattern" Binding="{Binding Text}" Width="*" MinWidth="240" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="First" Binding="{Binding FirstSeen, Converter={StaticResource LocalTime}}" Width="170" ElementStyle="{StaticResource CellText}"/>
+                            <DataGridTextColumn Header="Last" Binding="{Binding LastSeen, Converter={StaticResource LocalTime}}" Width="170" ElementStyle="{StaticResource CellText}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Checks">
+                <DockPanel Margin="4">
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
+                        <Button Content="Save and check again" Style="{StaticResource AccentButton}" Command="{Binding SaveDetectorsCommand}"/>
+                        <TextBlock Text="{Binding SettingsMessage}" Style="{StaticResource MutedText}" VerticalAlignment="Center" Margin="8,0"/>
+                        <TextBlock Text="{Binding SettingsProblem}" Style="{StaticResource ErrorText}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Detectors}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}" Margin="0,0,0,6">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Content="Defaults" Command="{Binding ResetCommand}"/>
+                                                <CheckBox IsChecked="{Binding IsEnabled}" Content="{Binding Detector.Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding Detector.Description}" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,2"/>
+                                            <ItemsControl ItemsSource="{Binding Settings}" Focusable="False" IsEnabled="{Binding IsEnabled}">
+                                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Margin="0,0,14,0" ToolTip="{Binding Tip}">
+                                                            <TextBlock Text="{Binding Setting.Name}" Style="{StaticResource FormLabel}"/>
+                                                            <TextBox x:Name="Box" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Width="150" HorizontalAlignment="Left"/>
+                                                        </StackPanel>
+                                                        <DataTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding IsLong}" Value="True"><Setter TargetName="Box" Property="Width" Value="330"/></DataTrigger>
+                                                        </DataTemplate.Triggers>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Text="{Binding Error}" Style="{StaticResource ErrorText}" Visibility="{Binding Error, Converter={StaticResource NullToVisibility}}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+        <GridSplitter Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
+        <Border Grid.Row="1" Grid.Column="2" Margin="0,4,0,0" Style="{StaticResource PanelBorder}">
+            <views:LogDetailPanel DataContext="{Binding Detail}"/>
+        </Border>
+    </Grid>
+</UserControl>

@@ -26,5 +26,10 @@
   <ItemGroup>
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
     <Resource Include="Assets\LogDetective.ico" />
+    <Resource Include="Assets\Logo.png" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LogDetective.Desktop.Tests" />
+  </ItemGroup>
+
 </Project>

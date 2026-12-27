@@ -1,6 +1,6 @@
 using LogDetective.Domain.Logs;
 
-namespace LogDetective.Infrastructure.Files.Parsing;
+namespace LogDetective.Application.Parsing;
 
 /// <summary>One logical record: a first line plus its continuation lines (stack traces etc.).</summary>
 public sealed class RawRecord(long firstLineNumber)
@@ -19,10 +19,21 @@ public sealed class RawRecord(long firstLineNumber)
 
     public void Add(string line, int maxLines, int maxChars)
     {
-        if (_lines.Count >= maxLines || _length + line.Length > maxChars)
+        if (_lines.Count >= maxLines)
         {
             IsTruncated = true;
             return;
+        }
+
+        if (_length + line.Length > maxChars)
+        {
+            // Keep what fits, so an oversized record still shows how it begins.
+            IsTruncated = true;
+            line = line[..Math.Max(0, Math.Min(line.Length, maxChars - _length))];
+            if (line.Length == 0)
+            {
+                return;
+            }
         }
 
         _lines.Add(line);
@@ -68,4 +79,18 @@ public interface IRecordParser
 
     /// <summary>Parses a record. Returns null for records that carry no log data (for example a CSV header).</summary>
     LogEntry? Parse(RawRecord record, ParseContext context);
+
+    /// <summary>Called when reading starts in the middle of a file, with the first lines of it. Formats with a header take it from there.</summary>
+    void ReadHeader(IReadOnlyList<string> firstLines)
+    {
+    }
+
+    /// <summary>
+    /// Lines that put a new instance into the current state through <see cref="ReadHeader"/>, so reading can continue at any
+    /// later record. Null (the default) means that this is not possible; files of the format are then not indexed.
+    /// </summary>
+    IReadOnlyList<string>? Header => null;
+
+    /// <summary>Changes when the parser would read the same text differently, for example with other settings.</summary>
+    string Revision => string.Empty;
 }

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using LogDetective.Application.Abstractions;
+using LogDetective.Application.Definitions;
 using LogDetective.Application.Sources;
 using LogDetective.Application.Workspaces;
 using LogDetective.Domain.Sources;
@@ -45,7 +46,7 @@ public sealed partial class SourceItem : ObservableObject
 /// The open workspace and its observable collections. All persistence goes through <see cref="WorkspaceService"/>;
 /// this class only keeps the UI state in step with it.
 /// </summary>
-public sealed partial class WorkspaceSession(WorkspaceService workspaces, IActivityStore activity) : ObservableObject
+public sealed partial class WorkspaceSession(WorkspaceService workspaces, IActivityStore activity, WorkspaceDefinitions definitions) : ObservableObject
 {
     [ObservableProperty]
     private Workspace? current;
@@ -158,6 +159,10 @@ public sealed partial class WorkspaceSession(WorkspaceService workspaces, IActiv
     public async Task RemoveNoteAsync(InvestigationNote note, CancellationToken ct = default) =>
         SetWorkspace(await workspaces.SaveAsync(Workspace.WithoutNote(note.Id, DateTimeOffset.UtcNow), ct));
 
+    /// <summary>Applies a change to the workspace and stores it.</summary>
+    public async Task UpdateAsync(Func<Workspace, Workspace> change, CancellationToken ct = default) =>
+        SetWorkspace(await workspaces.SaveAsync(change(Workspace), ct));
+
     public async Task SetIgnoredAsync(string fingerprint, bool ignored, CancellationToken ct = default)
     {
         var list = Workspace.IgnoredErrorFingerprints.Where(f => f != fingerprint).ToList();
@@ -192,6 +197,7 @@ public sealed partial class WorkspaceSession(WorkspaceService workspaces, IActiv
             ? null
             : Sources.Where(s => s.IsSelected).Select(s => s.Id).ToHashSet();
 
+        definitions.Use(workspace);
         Current = workspace;
 
         // Update items in place so bindings (and selection) survive.

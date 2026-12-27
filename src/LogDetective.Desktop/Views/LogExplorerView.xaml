@@ -6,37 +6,35 @@
              xmlns:vm="clr-namespace:LogDetective.Desktop.ViewModels"
              xmlns:logs="clr-namespace:LogDetective.Domain.Logs;assembly=LogDetective.Domain">
     <UserControl.Resources>
-        <Style x:Key="SeverityText" TargetType="TextBlock">
+        <Style x:Key="SeverityText" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
             <Setter Property="Foreground" Value="{DynamicResource SeverityInfoBrush}"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontWeight" Value="Normal"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Severity}" Value="{x:Static logs:LogSeverity.Trace}">
                     <Setter Property="Foreground" Value="{DynamicResource SeverityTraceBrush}"/>
-                    <Setter Property="FontWeight" Value="Normal"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Severity}" Value="{x:Static logs:LogSeverity.Debug}">
                     <Setter Property="Foreground" Value="{DynamicResource SeverityDebugBrush}"/>
-                    <Setter Property="FontWeight" Value="Normal"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Severity}" Value="{x:Static logs:LogSeverity.Warning}">
                     <Setter Property="Foreground" Value="{DynamicResource SeverityWarningBrush}"/>
+                    <Setter Property="FontWeight" Value="SemiBold"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Severity}" Value="{x:Static logs:LogSeverity.Error}">
                     <Setter Property="Foreground" Value="{DynamicResource SeverityErrorBrush}"/>
+                    <Setter Property="FontWeight" Value="SemiBold"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Severity}" Value="{x:Static logs:LogSeverity.Critical}">
                     <Setter Property="Foreground" Value="{DynamicResource SeverityCriticalBrush}"/>
+                    <Setter Property="FontWeight" Value="SemiBold"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Severity}" Value="{x:Static logs:LogSeverity.Unknown}">
                     <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}"/>
-                    <Setter Property="FontWeight" Value="Normal"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
 
-        <Style x:Key="LogRow" TargetType="DataGridRow">
-            <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
+        <Style x:Key="LogRow" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Severity}" Value="{x:Static logs:LogSeverity.Warning}">
                     <Setter Property="Background" Value="{DynamicResource WarningRowBackgroundBrush}"/>
@@ -64,7 +62,7 @@
             <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="CornerRadius" Value="11"/>
             <Setter Property="Padding" Value="8,3"/>
             <Setter Property="Margin" Value="0,0,6,4"/>
             <Style.Triggers>
@@ -83,9 +81,9 @@
 
         <Style x:Key="Banner" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource InfoBannerBrush}"/>
-            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Padding" Value="12,6"/>
             <Setter Property="Margin" Value="0,0,0,6"/>
-            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="CornerRadius" Value="6"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding BannerKind}" Value="{x:Static vm:StatusKind.Warning}">
                     <Setter Property="Background" Value="{DynamicResource WarningBannerBrush}"/>
@@ -97,7 +95,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid Margin="10,8,10,6">
+    <Grid Margin="16,12,16,10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -105,7 +103,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="3*" MinHeight="120"/>
-            <RowDefinition Height="5"/>
+            <RowDefinition Height="8"/>
             <RowDefinition Height="2*" MinHeight="100"/>
         </Grid.RowDefinitions>
 
@@ -118,7 +116,7 @@
                 <ColumnDefinition Width="150"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TextBox x:Name="SearchBox" Grid.Column="0" Style="{StaticResource SearchBox}" Height="28"
+            <TextBox x:Name="SearchBox" Grid.Column="0" Style="{StaticResource SearchBox}"
                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                      Tag="Search message, exception and fields…   (F5 to run, Esc to cancel)">
                 <TextBox.InputBindings>
@@ -129,7 +127,7 @@
                 <ToggleButton Content=".*" IsChecked="{Binding UseRegex}" ToolTip="Regular expression search" FontFamily="{StaticResource MonoFont}"/>
                 <ToggleButton Content="Aa" IsChecked="{Binding CaseSensitive}" ToolTip="Case-sensitive search"/>
             </StackPanel>
-            <TextBox Grid.Column="2" Style="{StaticResource SearchBox}" Height="28"
+            <TextBox Grid.Column="2" Style="{StaticResource SearchBox}"
                      Text="{Binding CorrelationValue, UpdateSourceTrigger=PropertyChanged}"
                      Tag="Correlation / Trace / Span ID"
                      ToolTip="Exact match on Trace ID, Correlation ID, Span ID and mapped identifier fields">
@@ -157,41 +155,40 @@
         </StackPanel>
 
         <!-- Filters and actions -->
-        <DockPanel Grid.Row="2" Margin="0,4,0,4" LastChildFill="False">
-            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                <TextBlock Text="Level" VerticalAlignment="Center" Margin="2,0,6,0" Style="{StaticResource MutedText}"/>
-                <ToggleButton Content="Trace" IsChecked="{Binding ShowTrace}" Padding="6,2"/>
-                <ToggleButton Content="Debug" IsChecked="{Binding ShowDebug}" Padding="6,2"/>
-                <ToggleButton Content="Info" IsChecked="{Binding ShowInformation}" Padding="6,2"/>
-                <ToggleButton Content="Warning" IsChecked="{Binding ShowWarning}" Padding="6,2"/>
-                <ToggleButton Content="Error" IsChecked="{Binding ShowError}" Padding="6,2"/>
-                <ToggleButton Content="Critical" IsChecked="{Binding ShowCritical}" Padding="6,2"/>
-                <ToggleButton Content="Unknown" IsChecked="{Binding ShowUnknown}" Padding="6,2" ToolTip="Records whose severity could not be determined"/>
-                <Button Content="Errors only" Command="{Binding ErrorsOnlyCommand}" Padding="6,2"/>
-                <ToggleButton Content="Malformed" IsChecked="{Binding OnlyMalformed}" Padding="6,2" ToolTip="Only records that could not be parsed completely"/>
-                <Button Content="Reset" Command="{Binding ResetFiltersCommand}" Padding="6,2"/>
-            </StackPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="▶ Live tail" Command="{Binding StartTailCommand}" Padding="6,2"
+        <DockPanel Grid.Row="2" Margin="0,6,0,8">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                <Button controls:Look.Icon="{x:Static controls:Icons.Play}" Content="Live tail" Command="{Binding StartTailCommand}" Padding="9,3"
                         Visibility="{Binding IsTailing, Converter={StaticResource InverseBoolToVisibility}}"
                         ToolTip="Follow the selected files as new lines are written"/>
                 <StackPanel Orientation="Horizontal" Visibility="{Binding IsTailing, Converter={StaticResource BoolToVisibility}}">
-                    <Button Content="❚❚ Pause" Command="{Binding PauseTailCommand}" Padding="6,2"
+                    <Button controls:Look.Icon="{x:Static controls:Icons.Pause}" Content="Pause" Command="{Binding PauseTailCommand}" Padding="9,3"
                             Visibility="{Binding IsTailPaused, Converter={StaticResource InverseBoolToVisibility}}"/>
-                    <Button Content="▶ Resume" Command="{Binding ResumeTailCommand}" Padding="6,2"
+                    <Button controls:Look.Icon="{x:Static controls:Icons.Play}" Content="Resume" Command="{Binding ResumeTailCommand}" Padding="9,3"
                             Visibility="{Binding IsTailPaused, Converter={StaticResource BoolToVisibility}}"/>
-                    <Button Content="■ Stop" Command="{Binding StopTailCommand}" Padding="6,2"/>
-                    <Button Content="Clear" Command="{Binding ClearViewCommand}" Padding="6,2"/>
+                    <Button controls:Look.Icon="{x:Static controls:Icons.Stop}" Content="Stop" Command="{Binding StopTailCommand}" Padding="9,3"/>
+                    <Button Content="Clear" Command="{Binding ClearViewCommand}" Padding="9,3"/>
                 </StackPanel>
-                <Button Content="Save query…" Command="{Binding SaveQueryCommand}" Padding="6,2"/>
-                <Button Content="Export…" Command="{Binding ExportAllCommand}" Padding="6,2" ToolTip="Export all results (Ctrl+E)"/>
+                <Button controls:Look.Icon="{x:Static controls:Icons.Save}" Content="Save query…" Command="{Binding SaveQueryCommand}" Padding="9,3"/>
+                <Button controls:Look.Icon="{x:Static controls:Icons.Export}" Content="Export…" Command="{Binding ExportAllCommand}" Padding="9,3" ToolTip="Export all results (Ctrl+E)"/>
             </StackPanel>
+            <WrapPanel DockPanel.Dock="Left">
+                <ToggleButton Content="Trace" Style="{StaticResource FilterChip}" controls:Look.Dot="{DynamicResource SeverityTraceBrush}" IsChecked="{Binding ShowTrace}"/>
+                <ToggleButton Content="Debug" Style="{StaticResource FilterChip}" controls:Look.Dot="{DynamicResource SeverityDebugBrush}" IsChecked="{Binding ShowDebug}"/>
+                <ToggleButton Content="Info" Style="{StaticResource FilterChip}" controls:Look.Dot="{DynamicResource SeverityInfoBrush}" IsChecked="{Binding ShowInformation}"/>
+                <ToggleButton Content="Warning" Style="{StaticResource FilterChip}" controls:Look.Dot="{DynamicResource SeverityWarningBrush}" IsChecked="{Binding ShowWarning}"/>
+                <ToggleButton Content="Error" Style="{StaticResource FilterChip}" controls:Look.Dot="{DynamicResource SeverityErrorBrush}" IsChecked="{Binding ShowError}"/>
+                <ToggleButton Content="Critical" Style="{StaticResource FilterChip}" controls:Look.Dot="{DynamicResource SeverityCriticalBrush}" IsChecked="{Binding ShowCritical}"/>
+                <ToggleButton Content="Unknown" Style="{StaticResource FilterChip}" controls:Look.Dot="{DynamicResource MutedForegroundBrush}" IsChecked="{Binding ShowUnknown}" ToolTip="Records whose severity could not be determined"/>
+                <Button Content="Errors only" Style="{StaticResource QuietButton}" Command="{Binding ErrorsOnlyCommand}" Padding="7,3"/>
+                <ToggleButton Content="Malformed" Style="{StaticResource FilterChip}" controls:Look.Dot="{DynamicResource MutedForegroundBrush}" IsChecked="{Binding OnlyMalformed}" ToolTip="Only records that could not be parsed completely"/>
+                <Button Style="{StaticResource QuietButton}" controls:Look.Icon="{x:Static controls:Icons.Reset}" Command="{Binding ResetFiltersCommand}" Padding="7,3" ToolTip="Reset all filters" AutomationProperties.Name="Reset all filters"/>
+            </WrapPanel>
         </DockPanel>
 
         <!-- Banner -->
         <Border Grid.Row="3" Style="{StaticResource Banner}" Visibility="{Binding BannerText, Converter={StaticResource NullToVisibility}}">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="✕" Padding="4,0" Command="{Binding DismissBannerCommand}"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" controls:Look.Icon="{x:Static controls:Icons.Close}" Command="{Binding DismissBannerCommand}"/>
                 <TextBlock Text="{Binding BannerText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
             </DockPanel>
         </Border>
@@ -222,7 +219,7 @@
                                 <Run Text="·" Foreground="{DynamicResource MutedForegroundBrush}"/>
                                 <Run Text="{Binding State, Mode=OneWay}"/>
                                 <Run Text="·" Foreground="{DynamicResource MutedForegroundBrush}"/>
-                                <Run Text="{Binding Records, Mode=OneWay, StringFormat='{}{0:N0} records'}"/>
+                                <Run Text="{Binding Records, Mode=OneWay, Converter={StaticResource Counted}, ConverterParameter=record}"/>
                                 <Run Text="{Binding Message, Mode=OneWay}" Foreground="{DynamicResource MutedForegroundBrush}"/>
                             </TextBlock>
                         </Border>
@@ -232,7 +229,9 @@
         </StackPanel>
 
         <!-- Results (virtualized) -->
-        <DataGrid x:Name="ResultsGrid" Grid.Row="5" ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}"
+        <Border Grid.Row="5" Style="{StaticResource PanelBorder}">
+            <Grid>
+        <DataGrid x:Name="ResultsGrid" ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}"
                   RowStyle="{StaticResource LogRow}" controls:DataGridBehaviors.EnableLogBehaviors="True"
                   FontSize="12.5" ClipboardCopyMode="ExcludeHeader">
             <DataGrid.ContextMenu>
@@ -250,27 +249,35 @@
                 </ContextMenu>
             </DataGrid.ContextMenu>
             <DataGrid.Columns>
-                <DataGridTextColumn Header="Time" SortMemberPath="Timestamp" Width="175"
+                <DataGridTextColumn Header="Time" SortMemberPath="Timestamp" Width="196" MinWidth="196"
                                     Binding="{Binding Timestamp, Converter={StaticResource LocalTime}, ConverterParameter=dash}">
                     <DataGridTextColumn.ElementStyle>
-                        <Style TargetType="TextBlock">
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
                             <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
                             <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}"/>
                         </Style>
                     </DataGridTextColumn.ElementStyle>
                 </DataGridTextColumn>
-                <DataGridTextColumn Header="Level" SortMemberPath="Severity" Width="90" Binding="{Binding Severity}"
+                <DataGridTextColumn Header="Level" SortMemberPath="Severity" Width="92" MinWidth="92" Binding="{Binding Severity}"
                                     ElementStyle="{StaticResource SeverityText}"/>
-                <DataGridTextColumn Header="Service" SortMemberPath="ServiceName" Width="120" Binding="{Binding ServiceName}"/>
-                <DataGridTextColumn Header="Host" SortMemberPath="HostName" Width="100" Binding="{Binding HostName}"/>
+                <DataGridTextColumn Header="Service" SortMemberPath="ServiceName" Width="120" MinWidth="90" Binding="{Binding ServiceName}" ElementStyle="{StaticResource CellText}"/>
                 <DataGridTextColumn Header="Message" SortMemberPath="Body" Width="*" MinWidth="200"
-                                    Binding="{Binding Body, Converter={StaticResource FirstLine}}"/>
-                <DataGridTextColumn Header="Exception" SortMemberPath="ExceptionType" Width="160" Binding="{Binding ExceptionType}"/>
-                <DataGridTextColumn Header="Correlation ID" SortMemberPath="CorrelationId" Width="140" Binding="{Binding CorrelationId}"/>
-                <DataGridTextColumn Header="Trace ID" SortMemberPath="TraceId" Width="140" Binding="{Binding TraceId}"/>
-                <DataGridTextColumn Header="Source" SortMemberPath="SourceId" Width="120" Binding="{Binding SourceId, Converter={StaticResource SourceName}}"/>
+                                    Binding="{Binding Body, Converter={StaticResource FirstLine}}" ElementStyle="{StaticResource CellText}"/>
+                <DataGridTextColumn Header="Exception" SortMemberPath="ExceptionType" Width="160" MinWidth="120" Binding="{Binding ExceptionType}" ElementStyle="{StaticResource CellText}"/>
+                <DataGridTextColumn Header="Correlation ID" SortMemberPath="CorrelationId" Width="140" MinWidth="100" Binding="{Binding CorrelationId}" ElementStyle="{StaticResource CellText}"/>
+                <DataGridTextColumn Header="Trace ID" SortMemberPath="TraceId" Width="140" MinWidth="100" Binding="{Binding TraceId}" ElementStyle="{StaticResource CellText}"/>
+                <DataGridTextColumn Header="Host" SortMemberPath="HostName" Width="100" MinWidth="80" Binding="{Binding HostName}" ElementStyle="{StaticResource CellText}"/>
+                <DataGridTextColumn Header="Source" SortMemberPath="SourceId" Width="120" MinWidth="100" Binding="{Binding SourceId, Converter={StaticResource SourceName}}" ElementStyle="{StaticResource CellText}"/>
             </DataGrid.Columns>
         </DataGrid>
+                <ContentControl Style="{StaticResource EmptyState}" controls:Look.Icon="{x:Static controls:Icons.Search}" Tag="No records to show">
+                    <ContentControl.Visibility>
+                        <MultiBinding Converter="{StaticResource EmptyAndIdle}"><Binding Path="Entries.Count"/><Binding Path="IsRunning"/></MultiBinding>
+                    </ContentControl.Visibility>
+                    Choose sources on the left and press F5. If a search has just finished, nothing matched: use a longer time range or reset the filters.
+                </ContentControl>
+            </Grid>
+        </Border>
 
         <GridSplitter Grid.Row="6" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent"/>
 

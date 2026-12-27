@@ -1,7 +1,10 @@
 using LogDetective.Application.Queries;
+using LogDetective.Application.Reporting;
 using LogDetective.Desktop.Navigation;
 using LogDetective.Desktop.Services;
 using LogDetective.Desktop.ViewModels;
+using LogDetective.Desktop.ViewModels.Definitions;
+using LogDetective.Desktop.ViewModels.Investigation;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LogDetective.Desktop.DependencyInjection;
@@ -22,6 +25,8 @@ public static class DesktopServiceCollectionExtensions
         services.AddSingleton<NavigationService>();
         services.AddSingleton<WorkspaceSession>();
         services.AddSingleton<ResultsStore>();
+        services.AddSingleton<LdqlRunner>();
+        services.AddSingleton<IReportFonts, WindowsReportFonts>();
 
         // Pages are singletons so their state survives navigation.
         services.AddSingleton<MainViewModel>();
@@ -31,9 +36,22 @@ public static class DesktopServiceCollectionExtensions
         services.AddSingleton<CorrelationViewModel>();
         services.AddSingleton<SourceManagerViewModel>();
         services.AddSingleton<SettingsViewModel>();
+        services.AddSingleton<PluginsViewModel>();
         services.AddSingleton<AnalyticsViewModel>();
         services.AddSingleton<ComparisonViewModel>();
         services.AddSingleton<NotesViewModel>();
+        services.AddSingleton<QueryViewModel>();
+        services.AddSingleton<PatternsViewModel>();
+        services.AddSingleton<ServiceMapViewModel>();
+        services.AddSingleton<TimelineViewModel>();
+        services.AddSingleton<InvestigationViewModel>();
+        services.AddSingleton<FindingsViewModel>();
+        services.AddSingleton<ReportViewModel>();
+        services.AddSingleton<ParserProfilesViewModel>();
+        services.AddSingleton<VirtualFieldsViewModel>();
+        services.AddSingleton<CorrelationRulesViewModel>();
+        services.AddSingleton<DetectionRulesViewModel>();
+        services.AddSingleton<DefinitionsViewModel>();
         services.AddSingleton<MainWindow>();
         return services;
     }

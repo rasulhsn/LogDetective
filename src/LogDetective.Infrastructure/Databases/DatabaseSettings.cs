@@ -19,7 +19,7 @@ public static class DatabaseSettings
     public const string Table = "table";
     public const string CustomQuery = "customQuery";
     public const string Mapping = "mapping";
-    public const string MappingConfirmed = "mappingConfirmed";
+    public const string MappingConfirmed = ColumnMapping.ConfirmedSetting;
     public const string PageSize = "pageSize";
     public const string UnzonedTimestamps = "unzonedTimestamps";
 

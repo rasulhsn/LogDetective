@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using LogDetective.Domain.Analysis;
 using LogDetective.Domain.Logs;
 
@@ -10,7 +9,7 @@ namespace LogDetective.Desktop.Services;
 /// </summary>
 public sealed class ResultsStore
 {
-    public ObservableCollection<LogEntry> Entries { get; } = [];
+    public BatchObservableCollection<LogEntry> Entries { get; } = [];
 
     public ResultAccuracy Accuracy { get; set; } = ResultAccuracy.ExactLocal;
 
@@ -28,5 +27,14 @@ public sealed class ResultsStore
         AccuracyReason = null;
         IsLiveTail = false;
         Version++;
+    }
+
+    /// <summary>Replaces the results with records that are already in memory.</summary>
+    public void Load(IReadOnlyCollection<LogEntry> entries, ResultAccuracy accuracy, string? reason)
+    {
+        Reset();
+        Accuracy = accuracy;
+        AccuracyReason = reason;
+        Entries.AddRange(entries);
     }
 }

@@ -14,6 +14,12 @@ public sealed record LogSourceCapabilities
 
     public bool SupportsFullTextSearch { get; init; }
 
+    /// <summary>
+    /// True when the source's text search finds every record whose normalized message contains the text. False for
+    /// sources that search words, or a raw form that can differ from the message.
+    /// </summary>
+    public bool SupportsSubstringSearch { get; init; }
+
     public bool SupportsRegex { get; init; }
 
     public bool SupportsAggregations { get; init; }
@@ -35,6 +41,9 @@ public sealed record LogSourceCapabilities
     /// </summary>
     public TimeSpan? DefaultLookback { get; init; }
 
-    /// <summary>Fields the source can filter on server-side. Empty means none.</summary>
+    /// <summary>True when the source can look up one identifier in the trace, correlation and span ids.</summary>
+    public bool SupportsIdentifierSearch { get; init; }
+
+    /// <summary>Fields whose <see cref="Queries.LogQuery.Filters"/> the source applies, with every operator. Empty means none.</summary>
     public IReadOnlySet<string> ServerSideFilterFields { get; init; } = new HashSet<string>();
 }

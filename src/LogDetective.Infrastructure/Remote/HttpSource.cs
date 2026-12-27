@@ -137,6 +137,8 @@ public sealed class DefaultHttpHandlerProvider : IHttpHandlerProvider, IDisposab
             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
             AutomaticDecompression = DecompressionMethods.All,
             ConnectTimeout = TimeSpan.FromSeconds(15),
+            // A redirect could carry the query and custom headers, which can hold keys, to another server.
+            AllowAutoRedirect = false,
         };
         if (allowInvalidCertificate)
         {
@@ -267,6 +269,8 @@ internal sealed class HttpSourceClient : IDisposable
             var body = await ReadErrorAsync(response, cancellationToken);
             var (category, retryable, hint) = response.StatusCode switch
             {
+                >= HttpStatusCode.MultipleChoices and < HttpStatusCode.BadRequest => (SourceErrorCategory.Configuration, false,
+                    $"The server redirects to {response.Headers.Location?.ToString() ?? "another address"}. Redirects are not followed; enter the final address if you trust it."),
                 HttpStatusCode.Unauthorized => (SourceErrorCategory.Authentication, false, "Check the credentials."),
                 HttpStatusCode.Forbidden => (SourceErrorCategory.Authorization, false, "The account is not allowed to read this data."),
                 HttpStatusCode.NotFound => (SourceErrorCategory.Configuration, false, "Check the URL, index or tenant."),

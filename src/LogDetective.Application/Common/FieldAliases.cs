@@ -34,6 +34,9 @@ public static class FieldAliases
     public static readonly IReadOnlyList<string> SpanId =
         ["@sp", "span_id", "spanId", "SpanId", "spanid", "span.id", "dd.span_id", "otelSpanID"];
 
+    public static readonly IReadOnlyList<string> ParentSpanId =
+        ["parent_span_id", "parentSpanId", "ParentSpanId", "parent.id", "@ps", "ParentId", "parent_id"];
+
     public static readonly IReadOnlyList<string> CorrelationId =
         ["CorrelationId", "correlation_id", "correlationId", "correlation.id", "X-Correlation-ID",
          "x-correlation-id", "RequestId", "request_id", "requestId", "TraceIdentifier", "ConversationId"];

@@ -1,0 +1,31 @@
+<UserControl x:Class="LogDetective.Desktop.Views.ReplayBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:LogDetective.Desktop.Controls"
+             xmlns:charts="clr-namespace:LogDetective.Desktop.Controls.Charts">
+    <!-- DataContext: ReplayViewModel -->
+    <Border Style="{StaticResource PanelBorder}" Padding="10,8">
+        <StackPanel>
+            <charts:DensityBar Timeline="{Binding Density}" Markers="{Binding Markers}" Position="{Binding Position}"/>
+            <WrapPanel Margin="0,3,0,0">
+                <Button controls:Look.Icon="{x:Static controls:Icons.ToStart}" Command="{Binding RestartCommand}" ToolTip="Back to the start"/>
+                <Button controls:Look.Icon="{x:Static controls:Icons.Previous}" Command="{Binding PreviousCommand}" ToolTip="Previous event (Alt+Left)"/>
+                <Button Command="{Binding TogglePlayCommand}" ToolTip="Play or pause (Ctrl+Space)" MinWidth="74">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource AccentButton}">
+                            <Setter Property="Content" Value="Play"/><Setter Property="controls:Look.Icon" Value="{x:Static controls:Icons.Play}"/>
+                            <Style.Triggers><DataTrigger Binding="{Binding IsPlaying}" Value="True"><Setter Property="Content" Value="Pause"/><Setter Property="controls:Look.Icon" Value="{x:Static controls:Icons.Pause}"/></DataTrigger></Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button controls:Look.Icon="{x:Static controls:Icons.Next}" Command="{Binding NextCommand}" ToolTip="Next event (Alt+Right)"/>
+                <Button controls:Look.Icon="{x:Static controls:Icons.Previous}" Content="Error" Command="{Binding PreviousErrorCommand}" ToolTip="Previous error"/>
+                <Button controls:Look.Icon="{x:Static controls:Icons.Next}" Content="Error" Command="{Binding NextErrorCommand}" ToolTip="Next error"/>
+                <TextBlock Text="speed" Style="{StaticResource FieldLabel}"/>
+                <ComboBox ItemsSource="{Binding Speeds}" DisplayMemberPath="Text" SelectedItem="{Binding Speed}" Width="80"/>
+                <Button Content="Show everything" Command="{Binding SwitchOffCommand}" Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibility}}" ToolTip="End the replay"/>
+                <TextBlock Text="{Binding Caption}" VerticalAlignment="Center" Margin="10,0"/>
+            </WrapPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

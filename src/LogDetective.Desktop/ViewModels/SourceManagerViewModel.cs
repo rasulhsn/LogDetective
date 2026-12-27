@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.IO;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -9,8 +10,6 @@ using LogDetective.Application.Sources;
 using LogDetective.Desktop.Navigation;
 using LogDetective.Desktop.Services;
 using LogDetective.Domain.Sources;
-using LogDetective.Infrastructure.Databases;
-using LogDetective.Infrastructure.Databases.Mapping;
 
 namespace LogDetective.Desktop.ViewModels;
 
@@ -51,12 +50,15 @@ public sealed partial class SourceManagerViewModel(
     public ObservableCollection<FieldRow> Metadata { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(IsFileSource))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(IsFileSource), nameof(CanIndex))]
     private SourceItem? selected;
 
     public bool HasSelection => Selected is not null;
 
     public bool IsFileSource => Selected?.Source.ProviderId == FileSourceSettings.ProviderId;
+
+    /// <summary>True when the selected source can be searched faster after it was indexed.</summary>
+    public bool CanIndex => Selected is not null && connectors.TryGet(Selected.Source.ProviderId, out var connector) && connector is ISourceIndexer;
 
     [ObservableProperty] private string? name;
     [ObservableProperty] private bool isEnabled = true;
@@ -64,8 +66,10 @@ public sealed partial class SourceManagerViewModel(
     [ObservableProperty] private bool testSucceeded;
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private bool hasMapping;
+    private string _mappingSetting = string.Empty;
     [ObservableProperty] private string? securityNotice;
     [ObservableProperty] private string? mappingStatus;
+    [ObservableProperty] private double indexPercent;
 
     public void OnNavigatedTo() => Selected ??= session.Sources.FirstOrDefault();
 
@@ -107,6 +111,7 @@ public sealed partial class SourceManagerViewModel(
                 if (descriptor.Kind == SettingKind.FieldMapping)
                 {
                     HasMapping = true;
+                    _mappingSetting = descriptor.Key;
                     LoadMapping(source.Configuration.Get(descriptor.Key));
                     continue;
                 }
@@ -260,6 +265,44 @@ public sealed partial class SourceManagerViewModel(
         }
     }
 
+    /// <summary>Indexing also happens during a search; this does it in advance, for example before an investigation.</summary>
+    [RelayCommand(IncludeCancelCommand = true)]
+    private async Task BuildIndexAsync(CancellationToken cancellationToken)
+    {
+        if (Selected is null || !connectors.TryGet(Selected.Source.ProviderId, out var connector) || connector is not ISourceIndexer indexer)
+        {
+            return;
+        }
+
+        IndexPercent = 0;
+        TestSucceeded = true;
+        TestResult = "Indexing…";
+        try
+        {
+            var configuration = Selected.Source.Configuration;
+            var progress = new Progress<IndexProgress>(p =>
+            {
+                IndexPercent = p.Total == 0 ? 0 : 100.0 * p.Done / p.Total;
+                if (BuildIndexCommand.IsRunning)
+                {
+                    TestResult = $"Indexing {p.File}: {IndexPercent:N0} %";
+                }
+            });
+            var result = await Task.Run(() => indexer.BuildIndexAsync(configuration, progress, cancellationToken), cancellationToken);
+            TestResult = $"{result.Indexed:N0} files are indexed." +
+                         (result.Skipped > 0 ? $" {result.Skipped:N0} do not need or support an index (small, compressed or JSON array files, or indexing is switched off) and are read completely." : string.Empty);
+        }
+        catch (OperationCanceledException)
+        {
+            TestResult = "Indexing was stopped. The finished part is kept.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or LogSourceException or InvalidDataException)
+        {
+            TestSucceeded = false;
+            TestResult = "✗ " + SensitiveDataDetector.Mask(ex.Message);
+        }
+    }
+
     [RelayCommand]
     private async Task DiscoverAsync(SettingFieldViewModel? field)
     {
@@ -402,7 +445,7 @@ public sealed partial class SourceManagerViewModel(
             var map = MappingRows.Where(r => !string.IsNullOrEmpty(r.Target))
                 .GroupBy(r => r.Target!)
                 .ToDictionary(g => g.Key, g => g.First().Column);
-            configuration = configuration.With(DatabaseSettings.Mapping, map.Count == 0 ? null : JsonSerializer.Serialize(map));
+            configuration = configuration.With(_mappingSetting, map.Count == 0 ? null : JsonSerializer.Serialize(map));
         }
 
         foreach (var field in Fields.Where(f => f.IsSecret && !string.IsNullOrEmpty(f.SecretInput)))
@@ -456,7 +499,7 @@ public sealed partial class SourceManagerViewModel(
 
     private void UncheckConfirmation()
     {
-        if (Fields.FirstOrDefault(f => f.Key == DatabaseSettings.MappingConfirmed) is { } confirmed)
+        if (Fields.FirstOrDefault(f => f.Key == ColumnMapping.ConfirmedSetting) is { } confirmed)
         {
             confirmed.BoolValue = false;
         }

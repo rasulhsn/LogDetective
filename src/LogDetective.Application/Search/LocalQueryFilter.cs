@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using LogDetective.Application.Common;
 using LogDetective.Application.Correlation;
 using LogDetective.Domain.Logs;
@@ -13,10 +12,9 @@ namespace LogDetective.Application.Search;
 /// </summary>
 public sealed class LocalQueryFilter
 {
-    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
-
     private readonly List<Func<LogEntry, bool>> _predicates = [];
     private readonly List<string> _descriptions = [];
+    private readonly List<SafeRegex> _patterns = [];
 
     private LocalQueryFilter()
     {
@@ -27,8 +25,8 @@ public sealed class LocalQueryFilter
     /// <summary>Human-readable description of each condition applied.</summary>
     public IReadOnlyList<string> Conditions => _descriptions;
 
-    /// <summary>Highlight pattern for the UI, or null when there is no free-text search.</summary>
-    public Regex? HighlightPattern { get; private set; }
+    /// <summary>Texts that a regular expression could not finish checking in time. They count as "no match".</summary>
+    public long RegexTimeouts => _patterns.Sum(p => p.Timeouts);
 
     public static IReadOnlyList<string> Validate(LogQuery query)
     {
@@ -110,7 +108,7 @@ public sealed class LocalQueryFilter
 
         foreach (var condition in query.Filters)
         {
-            filter.Add(condition.ToString(), CompileFilter(condition, comparison));
+            filter.Add(condition.ToString(), filter.CompileFilter(condition, comparison));
         }
 
         if (query.OnlyMalformed)
@@ -142,17 +140,14 @@ public sealed class LocalQueryFilter
 
     private void AddTextSearch(string text, SearchMode mode, bool caseSensitive)
     {
-        var options = RegexOptions.CultureInvariant | (caseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase);
         if (mode == SearchMode.Regex)
         {
-            var regex = new Regex(text, options | RegexOptions.Compiled, RegexTimeout);
-            HighlightPattern = regex;
-            Add($"Text MATCHES /{text}/{(caseSensitive ? string.Empty : "i")}", e => AnyText(e, s => SafeIsMatch(regex, s)));
+            var regex = AddPattern(text, !caseSensitive);
+            Add($"Text MATCHES /{text}/{(caseSensitive ? string.Empty : "i")}", e => AnyText(e, regex.IsMatch));
         }
         else
         {
             var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-            HighlightPattern = new Regex(Regex.Escape(text), options, RegexTimeout);
             Add($"Text CONTAINS \"{text}\"{(caseSensitive ? " (case-sensitive)" : string.Empty)}",
                 e => AnyText(e, s => s.Contains(text, comparison)));
         }
@@ -184,19 +179,14 @@ public sealed class LocalQueryFilter
         return e.RawRecord is not null && !ReferenceEquals(e.RawRecord, e.Body) && test(e.RawRecord);
     }
 
-    private static bool SafeIsMatch(Regex regex, string input)
+    private SafeRegex AddPattern(string pattern, bool ignoreCase)
     {
-        try
-        {
-            return regex.IsMatch(input);
-        }
-        catch (RegexMatchTimeoutException)
-        {
-            return false;
-        }
+        var regex = SafeRegex.Create(pattern, ignoreCase);
+        _patterns.Add(regex);
+        return regex;
     }
 
-    private static Func<LogEntry, bool> CompileFilter(LogFilter filter, StringComparison comparison)
+    private Func<LogEntry, bool> CompileFilter(LogFilter filter, StringComparison comparison)
     {
         var field = filter.Field;
         var expected = filter.Value ?? string.Empty;
@@ -221,9 +211,7 @@ public sealed class LocalQueryFilter
             };
         }
 
-        Regex? regex = filter.Operator == FilterOperator.Regex
-            ? new Regex(expected, RegexOptions.CultureInvariant | (comparison == StringComparison.Ordinal ? RegexOptions.None : RegexOptions.IgnoreCase), RegexTimeout)
-            : null;
+        var regex = filter.Operator == FilterOperator.Regex ? AddPattern(expected, comparison != StringComparison.Ordinal) : null;
 
         return entry =>
         {
@@ -238,7 +226,7 @@ public sealed class LocalQueryFilter
                 FilterOperator.Contains => actual is not null && actual.Contains(expected, comparison),
                 FilterOperator.NotContains => actual is null || !actual.Contains(expected, comparison),
                 FilterOperator.StartsWith => actual is not null && actual.StartsWith(expected, comparison),
-                FilterOperator.Regex => actual is not null && SafeIsMatch(regex!, actual),
+                FilterOperator.Regex => actual is not null && regex!.IsMatch(actual),
                 FilterOperator.GreaterThanOrEqual => actual is not null && Compare(actual, expected) >= 0,
                 FilterOperator.LessThanOrEqual => actual is not null && Compare(actual, expected) <= 0,
                 _ => false,
@@ -284,13 +272,9 @@ public sealed class LocalQueryFilter
 
     private static void AddRegexError(string pattern, string context, List<string> errors)
     {
-        try
+        if (SafeRegex.Validate(pattern) is { } problem)
         {
-            _ = new Regex(pattern, RegexOptions.None, RegexTimeout);
-        }
-        catch (ArgumentException ex)
-        {
-            errors.Add($"{context}: invalid regular expression - {ex.Message}");
+            errors.Add($"{context}: invalid regular expression - {problem}");
         }
     }
 }

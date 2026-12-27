@@ -36,8 +36,16 @@ public sealed record QueryDefinition
 
     public IReadOnlyList<string> SourceIds { get; init; } = [];
 
+    /// <summary>Text of an LDQL query. When set, the other values are not used.</summary>
+    public string? Ldql { get; init; }
+
     public override string ToString()
     {
+        if (!string.IsNullOrWhiteSpace(Ldql))
+        {
+            return string.Join(" ", Ldql.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        }
+
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(SearchText))
         {

@@ -32,7 +32,7 @@ public sealed record LogInput(string DisplayName, string PhysicalPath, string? Z
 
         if (IsGzip)
         {
-            return new GZipStream(file, CompressionMode.Decompress, leaveOpen: false);
+            return new DecompressionGuard(new GZipStream(file, CompressionMode.Decompress, leaveOpen: false), DecompressionLimits.MaxBytes);
         }
 
         if (ZipEntry is not null)
@@ -45,39 +45,12 @@ public sealed record LogInput(string DisplayName, string PhysicalPath, string? Z
                 throw new FileNotFoundException($"Entry '{ZipEntry}' was not found in '{PhysicalPath}'.");
             }
 
-            return new OwningStream(entry.Open(), archive);
+            return new DecompressionGuard(entry.Open(), DecompressionLimits.MaxBytes, archive);
         }
 
         return file;
     }
 
-    /// <summary>Disposes the owner (zip archive) together with the entry stream.</summary>
-    private sealed class OwningStream(Stream inner, IDisposable owner) : Stream
-    {
-        public override bool CanRead => inner.CanRead;
-        public override bool CanSeek => false;
-        public override bool CanWrite => false;
-        public override long Length => throw new NotSupportedException();
-        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
-        public override void Flush() { }
-        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
-            inner.ReadAsync(buffer, cancellationToken);
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-        public override void SetLength(long value) => throw new NotSupportedException();
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                inner.Dispose();
-                owner.Dispose();
-            }
-
-            base.Dispose(disposing);
-        }
-    }
 }
 
 /// <summary>Expands configured paths (files, folders, archives, rotated siblings) into ordered inputs.</summary>
@@ -223,6 +196,11 @@ public static partial class LogFileSet
         if (extension.Equals(".zip", StringComparison.OrdinalIgnoreCase))
         {
             using var archive = ZipFile.OpenRead(file);
+            if (archive.Entries.Count > DecompressionLimits.MaxArchiveEntries)
+            {
+                throw new InvalidDataException($"The archive has more than {DecompressionLimits.MaxArchiveEntries} entries.");
+            }
+
             foreach (var entry in archive.Entries
                          .Where(e => !string.IsNullOrEmpty(e.Name) && e.Length > 0)
                          .OrderBy(e => e.FullName, StringComparer.OrdinalIgnoreCase))

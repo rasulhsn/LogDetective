@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="NSubstitute" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\LogDetective.Desktop\LogDetective.Desktop.csproj" />
+  </ItemGroup>
+  <!-- The tests load the sample as a plugin, so it is built first but not referenced. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\samples\Sample.Plugin\Sample.Plugin.csproj" ReferenceOutputAssembly="false" />
+    <AssemblyMetadata Include="SamplePlugin" Value="$(MSBuildThisFileDirectory)..\..\samples\Sample.Plugin\bin\$(Configuration)\net10.0\Sample.Plugin.dll" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\benchmarks\LogDetective.Benchmarks\Dataset.cs" Link="Dataset.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net.WebSockets;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using LogDetective.Application.Abstractions;
@@ -36,6 +37,9 @@ public sealed class LokiLogConnector(
     TimeProvider time,
     ILogger<LokiLogConnector> logger) : ILiveTailConnector, IConfigurableConnector, IConnectorDiscovery
 {
+    /// <summary>Loki refuses requests for more lines unless its own limit was raised.</summary>
+    private const int MaxLimit = 5000;
+
     private static readonly string[] PreferredLabels = ["service_name", "app", "application", "job", "container", "namespace", "service", "host"];
 
     public string ProviderId => LokiSettings.ProviderId;
@@ -48,12 +52,11 @@ public sealed class LokiLogConnector(
     {
         SupportsLiveTail = true,
         SupportsPagination = true,
-        SupportsServerSideFiltering = true,
+        SupportsIdentifierSearch = true,
         SupportsFullTextSearch = true,
         SupportsTimeFiltering = true,
         SupportsFieldDiscovery = true,
         DefaultLookback = TimeSpan.FromHours(24),
-        ServerSideFilterFields = new HashSet<string> { WellKnownFields.TraceId, WellKnownFields.CorrelationId, WellKnownFields.SpanId },
     };
 
     public string? SecurityNotice => null;
@@ -176,7 +179,7 @@ public sealed class LokiLogConnector(
             CorrelationValue = query.CorrelationValue,
         });
 
-        var pageSize = Math.Clamp(configuration.GetInt(LokiSettings.PageSize, 1000), 1, 5000);
+        var pageSize = Math.Clamp(configuration.GetInt(LokiSettings.PageSize, 1000), 1, MaxLimit);
         var start = LokiQueryTranslator.ToUnixNanoseconds(query.From ?? time.GetUtcNow().AddHours(-24));
         var end = LokiQueryTranslator.ToUnixNanoseconds(query.To ?? time.GetUtcNow()) + 1;
         var context = CreateContext(sourceId);
@@ -187,8 +190,10 @@ public sealed class LokiLogConnector(
         var emitted = 0;
         while (emitted < query.MaxResults && end > start)
         {
+            // The next request starts at the boundary again, so it must have room for the entries that are already known.
+            var limit = Math.Min(pageSize + boundaryKeys.Count, MaxLimit);
             var url = $"loki/api/v1/query_range?query={Uri.EscapeDataString(logQl)}&start={start}&end={end}" +
-                      $"&limit={pageSize}&direction=backward";
+                      $"&limit={limit}&direction=backward";
             var page = await ReadPageAsync(client, url, cancellationToken);
             if (page.Count == 0)
             {
@@ -227,9 +232,16 @@ public sealed class LokiLogConnector(
                 }
             }
 
-            if (fresh == 0 || page.Count < pageSize)
+            if (page.Count < limit)
             {
                 yield break;
+            }
+
+            if (fresh == 0)
+            {
+                // Loki can only page by time. Stopping without a word would hide every older record.
+                throw new LogSourceException(SourceErrorCategory.UnsupportedQuery,
+                    $"More than {MaxLimit:N0} lines have the time {LokiQueryTranslator.FromUnixNanoseconds(boundary):O}, and Loki does not deliver more for one moment. Use a narrower stream selector.");
             }
 
             if (oldest == boundary)
@@ -393,9 +405,10 @@ public sealed class LokiLogConnector(
             extra = item.Metadata.ToDictionary(p => p.Key, p => (object?)p.Value, StringComparer.OrdinalIgnoreCase);
         }
 
-        var hash = (uint)StringComparer.Ordinal.GetHashCode(item.Key);
+        // The id is kept in bookmarks, so it must be the same every time the application runs.
+        var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(item.Key)).AsSpan(0, 8));
         var entry = TextRecordNormalizer.Normalize(
-            [item.Line], timestamp, $"loki:{item.Nanoseconds}:{hash:x8}", item.Nanoseconds.ToString(CultureInfo.InvariantCulture), labelContext, extra);
+            [item.Line], timestamp, $"loki:{item.Nanoseconds}:{hash}", item.Nanoseconds.ToString(CultureInfo.InvariantCulture), labelContext, extra);
 
         string? Label(params string[] keys)
         {

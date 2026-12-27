@@ -2,14 +2,14 @@ using System.IO;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LogDetective.Application.Abstractions;
 using LogDetective.Application.Settings;
 using LogDetective.Desktop.Navigation;
 using LogDetective.Desktop.Services;
-using LogDetective.Infrastructure.Storage;
 
 namespace LogDetective.Desktop.ViewModels;
 
-public sealed partial class SettingsViewModel(SettingsState settings, AppPaths paths) : ObservableObject, INavigationAware
+public sealed partial class SettingsViewModel(SettingsState settings, IDataLocations paths, PluginsViewModel plugins, IIndexStorage indexes) : ObservableObject, INavigationAware
 {
     public IReadOnlyList<AppTheme> Themes { get; } = Enum.GetValues<AppTheme>();
 
@@ -30,10 +30,17 @@ public sealed partial class SettingsViewModel(SettingsState settings, AppPaths p
     [ObservableProperty] private int maxResults;
     [ObservableProperty] private int queryTimeoutSeconds;
     [ObservableProperty] private int maxConcurrentSources;
+    [ObservableProperty] private int maxIndexMegabytes;
+    [ObservableProperty] private string? indexUsage;
     [ObservableProperty] private string timestampMode = nameof(UnzonedTimestampHandling.AssumeLocal);
     [ObservableProperty] private string defaultTimeRange = "all";
     [ObservableProperty] private bool warnBeforeSensitiveExport;
     [ObservableProperty] private string? message;
+    [ObservableProperty] private StatusKind statusKind;
+
+    public MaskingSettingsViewModel Masking { get; } = new();
+
+    public PluginsViewModel Plugins => plugins;
 
     public void OnNavigatedTo()
     {
@@ -42,15 +49,32 @@ public sealed partial class SettingsViewModel(SettingsState settings, AppPaths p
         MaxResults = s.MaxResults;
         QueryTimeoutSeconds = s.QueryTimeoutSeconds;
         MaxConcurrentSources = s.MaxConcurrentSources;
+        MaxIndexMegabytes = s.MaxIndexMegabytes;
+        ShowIndexUsage();
         TimestampMode = s.UnzonedTimestamps.ToString();
         DefaultTimeRange = s.DefaultTimeRange;
         WarnBeforeSensitiveExport = s.WarnBeforeSensitiveExport;
+        Masking.Load(s.Masking);
+        plugins.Load();
         Message = null;
     }
 
     [RelayCommand]
     private async Task SaveAsync()
     {
+        Application.Masking.MaskingOptions masking;
+        try
+        {
+            masking = Masking.ToOptions();
+        }
+        catch (FormatException ex)
+        {
+            StatusKind = StatusKind.Error;
+            Message = "Not saved. " + ex.Message;
+            return;
+        }
+
+        var maskingChanged = masking.IsEnabled != settings.Current.Masking.IsEnabled;
         var restartNeeded = MaxConcurrentSources != settings.Current.MaxConcurrentSources;
         var updated = settings.Current with
         {
@@ -58,17 +82,30 @@ public sealed partial class SettingsViewModel(SettingsState settings, AppPaths p
             MaxResults = Math.Clamp(MaxResults, 1_000, 5_000_000),
             QueryTimeoutSeconds = Math.Clamp(QueryTimeoutSeconds, 0, 24 * 3600),
             MaxConcurrentSources = Math.Clamp(MaxConcurrentSources, 1, 32),
+            MaxIndexMegabytes = Math.Clamp(MaxIndexMegabytes, 0, 1024 * 1024),
             UnzonedTimestamps = Enum.Parse<UnzonedTimestampHandling>(TimestampMode),
             DefaultTimeRange = DefaultTimeRange,
             WarnBeforeSensitiveExport = WarnBeforeSensitiveExport,
+            Masking = masking,
         };
 
         await settings.SaveAsync(updated, CancellationToken.None);
         OnNavigatedTo();
-        Message = restartNeeded
-            ? "Saved. The concurrency limit applies after restarting Log Detective."
-            : "Saved.";
+        StatusKind = StatusKind.Success;
+        Message = "Saved." + (restartNeeded ? " The concurrency limit applies after restarting Log Detective." : string.Empty) +
+                  (maskingChanged ? " Masking applies to records that are read from now on; run the search again." : string.Empty);
     }
+
+    [RelayCommand]
+    private void ClearIndexes()
+    {
+        indexes.Clear();
+        ShowIndexUsage();
+    }
+
+    private void ShowIndexUsage() => IndexUsage = indexes.Count == 0
+        ? "No file is indexed."
+        : $"{indexes.Count:N0} files are indexed, {indexes.SizeOnDisk / 1024.0 / 1024:N1} MB in use.";
 
     [RelayCommand]
     private void OpenDataFolder() => Open(paths.DataDirectory);

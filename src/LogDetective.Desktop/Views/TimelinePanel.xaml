@@ -1,0 +1,41 @@
+<UserControl x:Class="LogDetective.Desktop.Views.TimelinePanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:charts="clr-namespace:LogDetective.Desktop.Controls.Charts"
+             x:Name="Root">
+    <!-- DataContext: TimelineViewModel -->
+    <Grid Margin="4">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="3*"/><RowDefinition Height="Auto"/><RowDefinition Height="*" MinHeight="90"/></Grid.RowDefinitions>
+        <WrapPanel>
+            <ToggleButton Content="3D" IsChecked="{Binding Is3D}" ToolTip="3D: drag to rotate, Shift+drag to move. 2D: drag to zoom into a time range."/>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="rows" Style="{StaticResource FieldLabel}"/>
+                <ComboBox ItemsSource="{Binding Lanes}" DisplayMemberPath="Name" SelectedItem="{Binding Lane}" Width="100"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="height" Style="{StaticResource FieldLabel}"/>
+                <ComboBox ItemsSource="{Binding Metrics}" DisplayMemberPath="Name" SelectedItem="{Binding Metric}" Width="190"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="intervals" Style="{StaticResource FieldLabel}"/>
+                <ComboBox ItemsSource="{Binding Resolutions}" SelectedItem="{Binding Resolution}" Width="60"/>
+            </StackPanel>
+            <CheckBox Content="only errors" IsChecked="{Binding OnlyErrors}" VerticalAlignment="Center"/>
+            <Button Content="Reset view" Command="{Binding ResetViewCommand}"/>
+        </WrapPanel>
+        <charts:TimelineView Grid.Row="1" Timeline="{Binding Timeline}" Metric="{Binding Metric}" Is3D="{Binding Is3D}" Camera="{Binding Camera}" Selected="{Binding Selected}"
+                             RangeCommand="{Binding ZoomToCommand}" CursorTime="{Binding CursorTime, ElementName=Root}"/>
+        <StackPanel Grid.Row="2">
+            <TextBlock Text="{Binding Note}" Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap" Margin="4,2"/>
+            <TextBlock Text="Blue: records · red: the share of errors. Select a column to list its records." Style="{StaticResource MutedText}" FontSize="12" Margin="4,0,4,2"/>
+        </StackPanel>
+        <DataGrid Grid.Row="3" ItemsSource="{Binding CellEntries}" SelectedItem="{Binding SelectedEntry}" SelectionMode="Single">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Time" Binding="{Binding Timestamp, Converter={StaticResource LocalTime}}" Width="170" ElementStyle="{StaticResource CellText}"/>
+                <DataGridTextColumn Header="Level" Binding="{Binding Severity}" Width="95" ElementStyle="{StaticResource CellText}"/>
+                <DataGridTextColumn Header="Service" Binding="{Binding ServiceName}" Width="110" ElementStyle="{StaticResource CellText}"/>
+                <DataGridTextColumn Header="Message" Binding="{Binding Body, Converter={StaticResource FirstLine}}" Width="*" MinWidth="200" ElementStyle="{StaticResource CellText}"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </Grid>
+</UserControl>

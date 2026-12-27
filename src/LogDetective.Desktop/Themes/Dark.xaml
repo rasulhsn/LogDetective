@@ -1,30 +1,46 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#1E1F22"/>
-    <SolidColorBrush x:Key="PanelBackgroundBrush" Color="#2B2D30"/>
-    <SolidColorBrush x:Key="PanelAltBackgroundBrush" Color="#25272A"/>
-    <SolidColorBrush x:Key="InputBackgroundBrush" Color="#1A1B1E"/>
-    <SolidColorBrush x:Key="BorderBrush" Color="#3C3F44"/>
-    <SolidColorBrush x:Key="ForegroundBrush" Color="#DFE1E5"/>
-    <SolidColorBrush x:Key="MutedForegroundBrush" Color="#8C9099"/>
-    <SolidColorBrush x:Key="AccentBrush" Color="#3D8AF7"/>
+    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#15171B"/>
+    <SolidColorBrush x:Key="PanelBackgroundBrush" Color="#1E2126"/>
+    <SolidColorBrush x:Key="PanelAltBackgroundBrush" Color="#191B20"/>
+    <SolidColorBrush x:Key="InputBackgroundBrush" Color="#131519"/>
+    <SolidColorBrush x:Key="BorderBrush" Color="#30343C"/>
+    <SolidColorBrush x:Key="ForegroundBrush" Color="#E3E5E9"/>
+    <SolidColorBrush x:Key="MutedForegroundBrush" Color="#9197A3"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#5A9CFA"/>
+    <SolidColorBrush x:Key="AccentFillBrush" Color="#2B6FDE"/>
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#3F82EE"/>
     <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FFFFFF"/>
-    <SolidColorBrush x:Key="HoverBrush" Color="#34373C"/>
-    <SolidColorBrush x:Key="SelectionBrush" Color="#2E4A75"/>
-    <SolidColorBrush x:Key="GridLineBrush" Color="#2F3237"/>
+    <SolidColorBrush x:Key="HoverBrush" Color="#2A2E35"/>
+    <SolidColorBrush x:Key="SelectionBrush" Color="#263F66"/>
+    <SolidColorBrush x:Key="GridLineBrush" Color="#262A30"/>
 
     <SolidColorBrush x:Key="SeverityTraceBrush" Color="#6F737A"/>
     <SolidColorBrush x:Key="SeverityDebugBrush" Color="#8C9099"/>
-    <SolidColorBrush x:Key="SeverityInfoBrush" Color="#DFE1E5"/>
+    <SolidColorBrush x:Key="SeverityInfoBrush" Color="#D3D7DE"/>
     <SolidColorBrush x:Key="SeverityWarningBrush" Color="#E5B75A"/>
     <SolidColorBrush x:Key="SeverityErrorBrush" Color="#F2766B"/>
     <SolidColorBrush x:Key="SeverityCriticalBrush" Color="#FF4D6A"/>
-    <SolidColorBrush x:Key="ErrorRowBackgroundBrush" Color="#3A2628"/>
-    <SolidColorBrush x:Key="WarningRowBackgroundBrush" Color="#36301F"/>
-    <SolidColorBrush x:Key="MalformedRowBackgroundBrush" Color="#2E2A3A"/>
+    <SolidColorBrush x:Key="ErrorRowBackgroundBrush" Color="#2F2024"/>
+    <SolidColorBrush x:Key="WarningRowBackgroundBrush" Color="#2C281D"/>
+    <SolidColorBrush x:Key="MalformedRowBackgroundBrush" Color="#272438"/>
 
-    <SolidColorBrush x:Key="InfoBannerBrush" Color="#1F3047"/>
-    <SolidColorBrush x:Key="WarningBannerBrush" Color="#3D3320"/>
-    <SolidColorBrush x:Key="ErrorBannerBrush" Color="#47262A"/>
+    <SolidColorBrush x:Key="InfoBannerBrush" Color="#1C2B42"/>
+    <SolidColorBrush x:Key="WarningBannerBrush" Color="#372E1B"/>
+    <SolidColorBrush x:Key="ErrorBannerBrush" Color="#412227"/>
     <SolidColorBrush x:Key="SuccessBrush" Color="#5FBF7F"/>
+
+    <SolidColorBrush x:Key="SyntaxKeywordBrush" Color="#6CA8F5"/>
+    <SolidColorBrush x:Key="SyntaxFunctionBrush" Color="#C8A6F0"/>
+    <SolidColorBrush x:Key="SyntaxTextBrush" Color="#9CCB8B"/>
+    <SolidColorBrush x:Key="SyntaxNumberBrush" Color="#E0A870"/>
+
+    <!-- Series colours in fixed order; checked for colour-blind separation. Red is left out because it means errors. -->
+    <SolidColorBrush x:Key="Series1Brush" Color="#338ced"/>
+    <SolidColorBrush x:Key="Series2Brush" Color="#e76624"/>
+    <SolidColorBrush x:Key="Series3Brush" Color="#00a888"/>
+    <SolidColorBrush x:Key="Series4Brush" Color="#d28e05"/>
+    <SolidColorBrush x:Key="Series5Brush" Color="#e24d8b"/>
+    <SolidColorBrush x:Key="Series6Brush" Color="#0aac23"/>
+    <SolidColorBrush x:Key="Series7Brush" Color="#9887ef"/>
 </ResourceDictionary>

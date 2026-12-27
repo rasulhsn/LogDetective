@@ -26,8 +26,11 @@ public sealed record SourceCancelled(string SourceId, long RecordsReceived) : Qu
 
 public sealed record QueryCompleted(long TotalRecords, bool LimitReached, bool Cancelled, int FailedSources, TimeSpan Duration) : QueryEvent
 {
+    /// <summary>Texts that a regular expression could not finish checking in time; they were treated as not matching.</summary>
+    public long RegexTimeouts { get; init; }
+
     /// <summary>True when the result may not contain every matching record.</summary>
-    public bool IsPartial => LimitReached || Cancelled || FailedSources > 0;
+    public bool IsPartial => LimitReached || Cancelled || FailedSources > 0 || RegexTimeouts > 0;
 }
 
 public sealed record QueryExecutionOptions

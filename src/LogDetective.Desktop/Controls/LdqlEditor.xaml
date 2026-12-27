@@ -1,0 +1,36 @@
+<UserControl x:Class="LogDetective.Desktop.Controls.LdqlEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root">
+    <Border Background="{DynamicResource InputBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+        <DockPanel>
+            <ContentControl x:Name="Gutter" DockPanel.Dock="Left" Focusable="False"/>
+            <Grid x:Name="Surface">
+                <TextBox x:Name="Input" AcceptsReturn="True" AcceptsTab="False" TextWrapping="NoWrap" BorderThickness="0" Margin="0" Padding="2,4"
+                         Background="Transparent" Foreground="Transparent" CaretBrush="{DynamicResource ForegroundBrush}"
+                         FontFamily="{StaticResource MonoFont}" FontSize="13.5" VerticalContentAlignment="Top"
+                         HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="False"
+                         AutomationProperties.Name="LDQL query"
+                         Text="{Binding Text, ElementName=Root, UpdateSourceTrigger=PropertyChanged}"/>
+                <Popup x:Name="Completion" StaysOpen="False" AllowsTransparency="True" PlacementTarget="{Binding ElementName=Input}" Placement="Relative">
+                    <Border Background="{DynamicResource PanelBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                        <DockPanel Width="430">
+                            <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource MutedText}" FontSize="11" Margin="8,4" TextWrapping="Wrap"
+                                       Text="{Binding SelectedItem.Description, ElementName=Items}"/>
+                            <ListBox x:Name="Items" MaxHeight="220" BorderThickness="0" Focusable="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Kind}" Style="{StaticResource MutedText}" FontSize="11" Margin="12,0,4,0"/>
+                                            <TextBlock Text="{Binding Label}" FontFamily="{StaticResource MonoFont}" TextTrimming="CharacterEllipsis"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+                </Popup>
+            </Grid>
+        </DockPanel>
+    </Border>
+</UserControl>

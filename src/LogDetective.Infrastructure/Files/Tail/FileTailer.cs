@@ -20,6 +20,7 @@ internal sealed class FileTailer(
     LogSourceConfiguration configuration,
     TailOptions tailOptions,
     Func<string, int, LogInput, LogSourceConfiguration, ParseContext> createContext,
+    ParserFactory parsers,
     FileConnectorOptions options,
     ILogger logger)
 {
@@ -62,7 +63,7 @@ internal sealed class FileTailer(
     {
         var prepared = await PreparedInput.PrepareAsync(input, configuration, cancellationToken);
         var context = createContext(sourceId, inputIndex, input, configuration);
-        var parser = ParserFactory.Create(prepared.Format, configuration.Get(Application.Sources.FileSourceSettings.RecordStartPattern));
+        var parser = parsers.Create(prepared.Format, configuration.Get(Application.Sources.FileSourceSettings.RecordStartPattern));
         var aggregator = new MultilineAggregator(parser, options.MaxRecordLines, options.MaxRecordChars);
         var decoder = prepared.Encoding.Encoding.GetDecoder();
 
@@ -81,6 +82,11 @@ internal sealed class FileTailer(
         if (position < prepared.Encoding.PreambleLength)
         {
             position = prepared.Encoding.PreambleLength;
+        }
+
+        if (position > prepared.Encoding.PreambleLength)
+        {
+            parser.ReadHeader(prepared.FirstLines);
         }
 
         stream.Seek(position, SeekOrigin.Begin);

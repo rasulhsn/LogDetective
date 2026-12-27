@@ -1,0 +1,27 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="clr-namespace:LogDetective.Desktop.ViewModels"
+                    xmlns:d="clr-namespace:LogDetective.Desktop.ViewModels.Definitions"
+                    xmlns:i="clr-namespace:LogDetective.Desktop.ViewModels.Investigation"
+                    xmlns:views="clr-namespace:LogDetective.Desktop.Views">
+    <!-- Everything except the palette: converters, styles and editor templates (merged by Definitions.xaml) and the view of each page. -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Definitions.xaml"/>
+    </ResourceDictionary.MergedDictionaries>
+
+    <DataTemplate DataType="{x:Type vm:HomeViewModel}"><views:HomeView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:LogExplorerViewModel}"><views:LogExplorerView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ErrorAnalysisViewModel}"><views:ErrorAnalysisView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:CorrelationViewModel}"><views:CorrelationView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:SourceManagerViewModel}"><views:SourceManagerView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><views:SettingsView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:AnalyticsViewModel}"><views:AnalyticsView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ComparisonViewModel}"><views:ComparisonView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:QueryViewModel}"><views:QueryView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:NotesViewModel}"><views:NotesView/></DataTemplate>
+    <DataTemplate DataType="{x:Type d:DefinitionsViewModel}"><views:DefinitionsView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:PatternsViewModel}"><views:PatternsView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:FindingsViewModel}"><views:FindingsView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ReportViewModel}"><views:ReportView/></DataTemplate>
+    <DataTemplate DataType="{x:Type i:InvestigationViewModel}"><views:InvestigationView/></DataTemplate>
+</ResourceDictionary>

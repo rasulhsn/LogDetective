@@ -10,11 +10,21 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="NSubstitute" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\LogDetective.Infrastructure\LogDetective.Infrastructure.csproj" />
   </ItemGroup>
+  <!-- The tests load the sample as a plugin, so it is built first but not referenced. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\samples\Sample.Plugin\Sample.Plugin.csproj" ReferenceOutputAssembly="false" />
+    <AssemblyMetadata Include="SamplePlugin" Value="$(MSBuildThisFileDirectory)..\..\samples\Sample.Plugin\bin\$(Configuration)\net10.0\Sample.Plugin.dll" />
+  </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="LogDetective.Application.Parsing" />
   </ItemGroup>
 </Project>

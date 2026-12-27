@@ -13,6 +13,7 @@ public static partial class SensitiveDataDetector
     [
         ("Password", PasswordRegex()),
         ("API key / token", ApiKeyRegex()),
+        ("Token", TokenRegex()),
         ("Bearer token", BearerRegex()),
         ("Connection string credential", ConnectionStringRegex()),
         ("Private key", PrivateKeyRegex()),
@@ -62,10 +63,14 @@ public static partial class SensitiveDataDetector
         var masked = PasswordRegex().Replace(text, m => m.Groups["key"].Value + m.Groups["sep"].Value + "***");
         masked = ConnectionStringRegex().Replace(masked, m => m.Groups["key"].Value + "=***");
         masked = ApiKeyRegex().Replace(masked, m => m.Groups["key"].Value + m.Groups["sep"].Value + "***");
+        masked = TokenRegex().Replace(masked, m => m.Groups["key"].Value + m.Groups["sep"].Value + "***");
         masked = BearerRegex().Replace(masked, "Bearer ***");
         masked = JwtRegex().Replace(masked, "***jwt***");
         return masked;
     }
+
+    public static string MaskCardNumbers(string text, string mask) =>
+        CreditCardCandidateRegex().Replace(text, m => PassesLuhn(m.Value) ? mask : m.Value);
 
     private static bool PassesLuhn(string candidate)
     {
@@ -99,6 +104,10 @@ public static partial class SensitiveDataDetector
 
     [GeneratedRegex(@"(?<key>""?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|x-api-key)""?)(?<sep>\s*[:=]\s*)(?!\*\*\*)""?[A-Za-z0-9_\-\.]{8,}", RegexOptions.IgnoreCase)]
     private static partial Regex ApiKeyRegex();
+
+    /// <summary>"token" is also an ordinary word, so its value must look like a secret: long and with a digit.</summary>
+    [GeneratedRegex(@"(?<key>\b(?:(?:auth|session|id|csrf)[_-]?)?token""?)(?<sep>\s*[:=]\s*)(?!\*\*\*)""?(?=[A-Za-z0-9_\-\.]*\d)[A-Za-z0-9_\-\.]{8,}", RegexOptions.IgnoreCase)]
+    private static partial Regex TokenRegex();
 
     [GeneratedRegex(@"\bBearer\s+[A-Za-z0-9\-_\.=]{12,}", RegexOptions.IgnoreCase)]
     private static partial Regex BearerRegex();

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using LogDetective.Application.Common;
+using LogDetective.Application.Masking;
 using LogDetective.Application.Search;
 using LogDetective.Application.Sources;
 using LogDetective.Domain.Logs;
@@ -20,14 +21,24 @@ public sealed class QueryOrchestrator(
     ConnectorRegistry registry,
     QueryPlanner planner,
     QueryExecutionOptions options,
+    SensitiveDataMasker masker,
     ILogger<QueryOrchestrator> logger)
 {
     public IReadOnlyList<PlannedQuery> Plan(IEnumerable<LogSource> sources, LogQuery query) =>
         sources.Select(source => PlanFor(source, query)).ToList();
 
-    public async IAsyncEnumerable<QueryEvent> ExecuteAsync(
+    /// <summary>Runs a query and delivers records with sensitive values masked according to the user's settings.</summary>
+    public IAsyncEnumerable<QueryEvent> ExecuteAsync(
+        IReadOnlyList<LogSource> sources, LogQuery query, CancellationToken cancellationToken) =>
+        ExecuteAsync(sources, query, applyMasking: true, cancellationToken);
+
+    /// <summary>
+    /// Without masking, for engines that evaluate more conditions on the original values. They must mask what they return.
+    /// </summary>
+    internal async IAsyncEnumerable<QueryEvent> ExecuteAsync(
         IReadOnlyList<LogSource> sources,
         LogQuery query,
+        bool applyMasking,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var stopwatch = Stopwatch.StartNew();
@@ -40,7 +51,7 @@ public sealed class QueryOrchestrator(
         using var runCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var consumerGone = new CancellationTokenSource();
         using var gate = new SemaphoreSlim(Math.Max(1, options.MaxConcurrentSources));
-        var run = new RunContext(channel.Writer, gate, runCts, consumerGone.Token, cancellationToken, query.MaxResults);
+        var run = new RunContext(channel.Writer, gate, runCts, consumerGone.Token, cancellationToken, query.MaxResults, applyMasking && masker.IsEnabled);
 
         var tasks = sources.Select(source => Task.Run(() => RunSourceAsync(source, query, run))).ToArray();
         var all = Task.WhenAll(tasks);
@@ -80,7 +91,10 @@ public sealed class QueryOrchestrator(
             run.LimitReached,
             cancellationToken.IsCancellationRequested,
             run.Failed,
-            stopwatch.Elapsed);
+            stopwatch.Elapsed)
+        {
+            RegexTimeouts = run.RegexTimeouts,
+        };
     }
 
     private PlannedQuery PlanFor(LogSource source, LogQuery query)
@@ -108,6 +122,8 @@ public sealed class QueryOrchestrator(
         long scanned = 0;
         var stopwatch = Stopwatch.StartNew();
         var planned = PlanFor(source, query);
+        LocalQueryFilter? filter = null;
+        var batch = new List<LogEntry>(options.BatchSize);
 
         // Each source has its own token: a failure or timeout here never cancels the other sources.
         using var sourceCts = CancellationTokenSource.CreateLinkedTokenSource(run.RunToken);
@@ -138,11 +154,10 @@ public sealed class QueryOrchestrator(
                     throw new LogSourceException(SourceErrorCategory.Configuration, string.Join(" ", configErrors));
                 }
 
-                var filter = planned.Plan.RequiresLocalPostFiltering
+                filter = planned.Plan.RequiresLocalPostFiltering
                     ? LocalQueryFilter.Compile(planned.LocalResidual)
                     : null;
 
-                var batch = new List<LogEntry>(options.BatchSize);
                 var lastFlush = Stopwatch.StartNew();
 
                 await foreach (var entry in connector.QueryAsync(source.Id, source.Configuration, planned.RemoteQuery, token))
@@ -160,7 +175,7 @@ public sealed class QueryOrchestrator(
                         break;
                     }
 
-                    batch.Add(entry);
+                    batch.Add(run.Mask ? masker.Apply(entry) : entry);
                     received++;
 
                     if (batch.Count >= options.BatchSize || lastFlush.Elapsed >= options.BatchInterval)
@@ -171,12 +186,7 @@ public sealed class QueryOrchestrator(
                     }
                 }
 
-                if (batch.Count > 0)
-                {
-                    await run.WriteFinalAsync(new EntriesReceived(source.Id, batch));
-                }
-
-                await run.WriteFinalAsync(new SourceCompleted(source.Id, received, scanned, stopwatch.Elapsed));
+                await FinishAsync(new SourceCompleted(source.Id, received, scanned, stopwatch.Elapsed));
             }
             finally
             {
@@ -185,29 +195,45 @@ public sealed class QueryOrchestrator(
         }
         catch (OperationCanceledException) when (run.LimitReached && !run.UserToken.IsCancellationRequested)
         {
-            await run.WriteFinalAsync(new SourceCompleted(source.Id, received, scanned, stopwatch.Elapsed));
+            await FinishAsync(new SourceCompleted(source.Id, received, scanned, stopwatch.Elapsed));
         }
         catch (OperationCanceledException) when (sourceCts.IsCancellationRequested && !run.RunToken.IsCancellationRequested)
         {
             run.MarkFailed();
             logger.LogWarning("Query on source {SourceId} timed out after {Elapsed}", source.Id, stopwatch.Elapsed);
-            await run.WriteFinalAsync(
+            await FinishAsync(
                 new SourceFailed(source.Id, source.Name, SourceErrorCategory.Timeout,
                     $"The query did not finish within {query.Timeout}.", true, received,
                     ErrorClassifier.SuggestAction(SourceErrorCategory.Timeout)));
         }
         catch (OperationCanceledException)
         {
-            await run.WriteFinalAsync(new SourceCancelled(source.Id, received));
+            await FinishAsync(new SourceCancelled(source.Id, received));
         }
         catch (Exception ex)
         {
             run.MarkFailed();
             var (category, retryable) = ErrorClassifier.Classify(ex);
             logger.LogWarning(ex, "Query on source {SourceId} failed ({Category})", source.Id, category);
-            await run.WriteFinalAsync(
+            await FinishAsync(
                 new SourceFailed(source.Id, source.Name, category, SensitiveDataDetector.Mask(ex.Message), retryable,
                     received, ErrorClassifier.SuggestAction(category)));
+        }
+        finally
+        {
+            run.AddRegexTimeouts(filter?.RegexTimeouts ?? 0);
+        }
+
+        // However a source ends, the records it has already counted are delivered before the end is reported.
+        async Task FinishAsync(QueryEvent end)
+        {
+            if (batch.Count > 0)
+            {
+                await run.WriteFinalAsync(new EntriesReceived(source.Id, batch));
+                batch = [];
+            }
+
+            await run.WriteFinalAsync(end);
         }
     }
 
@@ -217,13 +243,17 @@ public sealed class QueryOrchestrator(
         CancellationTokenSource runCts,
         CancellationToken consumerGone,
         CancellationToken userToken,
-        int maxResults)
+        int maxResults,
+        bool mask)
     {
         private long _total;
         private int _failed;
         private int _limitReached;
+        private long _regexTimeouts;
 
         public ChannelWriter<QueryEvent> Writer => writer;
+
+        public bool Mask => mask;
 
         public SemaphoreSlim Gate => gate;
 
@@ -232,6 +262,8 @@ public sealed class QueryOrchestrator(
         public CancellationToken UserToken => userToken;
 
         public long Total => Interlocked.Read(ref _total);
+
+        public long RegexTimeouts => Interlocked.Read(ref _regexTimeouts);
 
         public int Failed => Volatile.Read(ref _failed);
 
@@ -258,6 +290,8 @@ public sealed class QueryOrchestrator(
         }
 
         public void MarkFailed() => Interlocked.Increment(ref _failed);
+
+        public void AddRegexTimeouts(long count) => Interlocked.Add(ref _regexTimeouts, count);
 
         /// <summary>Writes a terminal event even after cancellation, unless the consumer has gone away.</summary>
         public async Task WriteFinalAsync(QueryEvent item)

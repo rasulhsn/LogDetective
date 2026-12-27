@@ -13,7 +13,7 @@ public sealed partial class PlainTextParser : IRecordParser
 {
     public const string ParserId = "plaintext";
 
-    private readonly Regex? _customRecordStart;
+    private readonly SafeRegex? _customRecordStart;
     private readonly bool _headerMode;
 
     /// <param name="headerMode">
@@ -21,13 +21,15 @@ public sealed partial class PlainTextParser : IRecordParser
     /// False: every non-continuation line is a record.
     /// </param>
     /// <param name="customRecordStart">User-defined record start pattern (FR-012).</param>
-    public PlainTextParser(bool headerMode, Regex? customRecordStart = null)
+    public PlainTextParser(bool headerMode, SafeRegex? customRecordStart = null)
     {
         _headerMode = headerMode;
         _customRecordStart = customRecordStart;
     }
 
     public string Id => ParserId;
+
+    public IReadOnlyList<string>? Header => [];
 
     /// <summary>True when the line starts with a recognisable timestamp or severity header.</summary>
     public static bool HasHeader(string line) =>

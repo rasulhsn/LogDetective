@@ -178,4 +178,20 @@ public class QueryPlannerTests
         Assert.Contains(filter.ToString(), planned.Plan.LocalConditions);
         Assert.NotEmpty(planned.Plan.Notes);
     }
+
+    [Fact]
+    public void Identifier_filter_is_looked_up_at_the_source_and_checked_again_locally()
+    {
+        var caps = new LogSourceCapabilities { SupportsIdentifierSearch = true };
+        var filter = new LogFilter(WellKnownFields.TraceId, FilterOperator.Equals, "ab12cd34");
+        var planned = _planner.Plan("s", caps, new LogQuery { Filters = [filter] });
+        Assert.Equal("ab12cd34", planned.RemoteQuery.CorrelationValue);
+        Assert.Empty(planned.RemoteQuery.Filters);
+        Assert.Equal([filter], planned.LocalResidual.Filters);
+
+        // Only an exact value can be looked up.
+        planned = _planner.Plan("s", caps, new LogQuery { Filters = [filter with { Operator = FilterOperator.NotEquals }] });
+        Assert.Null(planned.RemoteQuery.CorrelationValue);
+        Assert.Single(planned.LocalResidual.Filters);
+    }
 }

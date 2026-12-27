@@ -1,37 +1,13 @@
-﻿<Application x:Class="LogDetective.Desktop.App"
+<Application x:Class="LogDetective.Desktop.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:LogDetective.Desktop.ViewModels"
-             xmlns:views="clr-namespace:LogDetective.Desktop.Views"
-             xmlns:conv="clr-namespace:LogDetective.Desktop.Converters"
-             xmlns:svc="clr-namespace:LogDetective.Desktop.Services">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <!-- Index 0 is the palette; ThemeService replaces it at runtime. -->
                 <ResourceDictionary Source="Themes/Dark.xaml"/>
-                <ResourceDictionary Source="Themes/Controls.xaml"/>
+                <ResourceDictionary Source="Themes/Shared.xaml"/>
             </ResourceDictionary.MergedDictionaries>
-
-            <conv:LocalTimeConverter x:Key="LocalTime"/>
-            <conv:BoolToVisibilityConverter x:Key="BoolToVisibility"/>
-            <conv:BoolToVisibilityConverter x:Key="InverseBoolToVisibility" Invert="True"/>
-            <conv:NullToVisibilityConverter x:Key="NullToVisibility"/>
-            <conv:NullToVisibilityConverter x:Key="NullToCollapsed" Invert="True"/>
-            <conv:InverseBoolConverter x:Key="InverseBool"/>
-            <conv:FirstLineConverter x:Key="FirstLine"/>
-            <conv:CountToWidthConverter x:Key="CountToWidth"/>
-            <svc:SourceNameConverter x:Key="SourceName"/>
-
-            <DataTemplate DataType="{x:Type vm:HomeViewModel}"><views:HomeView/></DataTemplate>
-            <DataTemplate DataType="{x:Type vm:LogExplorerViewModel}"><views:LogExplorerView/></DataTemplate>
-            <DataTemplate DataType="{x:Type vm:ErrorAnalysisViewModel}"><views:ErrorAnalysisView/></DataTemplate>
-            <DataTemplate DataType="{x:Type vm:CorrelationViewModel}"><views:CorrelationView/></DataTemplate>
-            <DataTemplate DataType="{x:Type vm:SourceManagerViewModel}"><views:SourceManagerView/></DataTemplate>
-            <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><views:SettingsView/></DataTemplate>
-            <DataTemplate DataType="{x:Type vm:AnalyticsViewModel}"><views:AnalyticsView/></DataTemplate>
-            <DataTemplate DataType="{x:Type vm:ComparisonViewModel}"><views:ComparisonView/></DataTemplate>
-            <DataTemplate DataType="{x:Type vm:NotesViewModel}"><views:NotesView/></DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

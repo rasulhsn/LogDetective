@@ -18,6 +18,7 @@ public sealed partial class ComparisonViewModel(
     ErrorAnalysisOptions errorOptions,
     NavigationService navigation) : ObservableObject, INavigationAware
 {
+    private readonly LatestResult _latest = new();
     private bool _suppress;
 
     public ObservableCollection<OptionItem> SourceOptions { get; } = [];
@@ -96,13 +97,14 @@ public sealed partial class ComparisonViewModel(
 
     private void CompareIfReady()
     {
-        if (!_suppress && !IsComparing && SourceA is not null && SourceB is not null && SourceOptions.Count >= 2)
+        if (!_suppress && SourceA is not null && SourceB is not null && SourceOptions.Count >= 2)
         {
             CompareCommand.Execute(null);
         }
     }
 
-    [RelayCommand]
+    /// <summary>The sources can be changed while a comparison is running; only the newest one is shown.</summary>
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task CompareAsync()
     {
         if (SourceA is not { } a || SourceB is not { } b)
@@ -110,27 +112,24 @@ public sealed partial class ComparisonViewModel(
             return;
         }
 
-        if (a.Key == b.Key)
-        {
-            HasResult = false;
-            Message = "Choose two different sources.";
-            return;
-        }
-
         IsComparing = true;
-        try
-        {
-            var snapshot = results.Entries.ToArray();
-            var comparison = await Task.Run(() => ResultAnalytics.Compare(snapshot, a.Key, b.Key, errorOptions));
-            NameA = a.DisplayName;
-            NameB = b.DisplayName;
-            Apply(comparison);
-            HasResult = true;
-        }
-        finally
-        {
-            IsComparing = false;
-        }
+        var snapshot = results.Entries.ToArray();
+        await _latest.ShowAsync(
+            () => a.Key == b.Key ? null : ResultAnalytics.Compare(snapshot, a.Key, b.Key, errorOptions),
+            comparison =>
+            {
+                IsComparing = false;
+                HasResult = comparison is not null;
+                if (comparison is null)
+                {
+                    Message = "Choose two different sources.";
+                    return;
+                }
+
+                NameA = a.DisplayName;
+                NameB = b.DisplayName;
+                Apply(comparison);
+            });
     }
 
     [RelayCommand]

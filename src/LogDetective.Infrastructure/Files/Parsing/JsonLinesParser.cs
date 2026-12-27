@@ -17,6 +17,8 @@ public sealed class JsonLinesParser : IRecordParser
 
     public string Id => ParserId;
 
+    public IReadOnlyList<string>? Header => [];
+
     /// <summary>Every non-empty line is its own record.</summary>
     public bool IsRecordStart(string line) => true;
 

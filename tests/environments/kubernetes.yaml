@@ -1,0 +1,15 @@
+# kubectl create configmap logdetective-emitter --from-file=emitter.sh
+# kubectl apply -f kubernetes.yaml
+# kubectl proxy
+apiVersion: v1
+kind: Pod
+metadata:
+  name: logdetective-emitter
+  labels: { app: logdetective-emitter }
+spec:
+  containers:
+    - name: emitter
+      image: alpine:3.21
+      command: ["sh", "/scripts/emitter.sh"]
+      volumeMounts: [{ name: scripts, mountPath: /scripts }]
+  volumes: [{ name: scripts, configMap: { name: logdetective-emitter } }]

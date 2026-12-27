@@ -1,8 +1,11 @@
 using System.Collections.ObjectModel;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LogDetective.Application.Correlation;
 using LogDetective.Application.Queries;
+using LogDetective.Desktop.Converters;
+using LogDetective.Desktop.Navigation;
 using LogDetective.Desktop.Services;
 using LogDetective.Domain.Correlation;
 using LogDetective.Domain.Logs;
@@ -30,7 +33,7 @@ public sealed partial class CorrelationViewModel(
     CorrelationService correlation,
     CorrelationEngine engine,
     WorkspaceSession session,
-    SettingsState settings) : ObservableObject
+    SettingsState settings) : ObservableObject, IRunnablePage
 {
     public ObservableCollection<CorrelationRow> Timeline { get; } = [];
 
@@ -70,6 +73,10 @@ public sealed partial class CorrelationViewModel(
         await SearchCommand.ExecuteAsync(null);
     }
 
+    ICommand IRunnablePage.RunPage => SearchCommand;
+
+    ICommand IRunnablePage.CancelPage => SearchCancelCommand;
+
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task SearchAsync(CancellationToken ct)
     {
@@ -89,11 +96,11 @@ public sealed partial class CorrelationViewModel(
         Clear();
         IsSearching = true;
         Heading = $"Identifier “{Identifier.Trim()}”";
-        Status = $"Searching {sources.Count} source(s)…";
+        Status = $"Searching {CountedConverter.Of(sources.Count, "source")}…";
         try
         {
             var from = QueryDefinitionMapper.ParseRelativeRange(SelectedTimeRange) is { } range ? DateTimeOffset.UtcNow - range : (DateTimeOffset?)null;
-            var progress = new Progress<long>(n => Status = $"Searching {sources.Count} source(s)… {n:N0} matches so far");
+            var progress = new Progress<long>(n => Status = $"Searching {CountedConverter.Of(sources.Count, "source")}… {n:N0} matches so far");
             var result = await correlation.SearchAsync(sources, Identifier, from, null, settings.Current.MaxResults, progress, ct);
 
             Fill(result.Timeline, null);
@@ -111,7 +118,7 @@ public sealed partial class CorrelationViewModel(
             }
 
             var partial = result.Completion?.IsPartial == true ? " The search did not complete, so the timeline may be missing records." : string.Empty;
-            Status = $"{result.MatchCount:N0} matching records across {Services.Count:N0} service(s).{partial}";
+            Status = $"{CountedConverter.Of(result.MatchCount, "matching record")} across {CountedConverter.Of(Services.Count, "service")}.{partial}";
         }
         finally
         {

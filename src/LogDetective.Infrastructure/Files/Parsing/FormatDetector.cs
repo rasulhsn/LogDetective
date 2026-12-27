@@ -4,14 +4,6 @@ using LogDetective.Application.Common;
 
 namespace LogDetective.Infrastructure.Files.Parsing;
 
-public sealed record FormatDetection(string ParserId, double Confidence, bool HeaderMode, string Explanation)
-{
-    /// <summary>Below this confidence the result is a fallback that the user should confirm (FR-015).</summary>
-    public const double ConfidenceThreshold = 0.6;
-
-    public bool IsConfident => Confidence >= ConfidenceThreshold;
-}
-
 /// <summary>Inspects sample lines and suggests a parser. Never claims confidence it does not have.</summary>
 public static class FormatDetector
 {
@@ -26,6 +18,11 @@ public static class FormatDetector
         }
 
         var extension = Path.GetExtension(fileName ?? string.Empty).ToLowerInvariant();
+
+        if (lines.Any(W3cParser.IsFieldsDirective))
+        {
+            return new FormatDetection(W3cParser.ParserId, 1, false, "The file declares its W3C fields.");
+        }
 
         var json = ScoreJsonLines(lines);
         if (json >= 0.8)

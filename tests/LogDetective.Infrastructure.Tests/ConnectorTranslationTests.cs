@@ -9,7 +9,7 @@ using LogDetective.Domain.Queries;
 using LogDetective.Domain.Sources;
 using LogDetective.Infrastructure.Common;
 using LogDetective.Infrastructure.Databases;
-using LogDetective.Infrastructure.Databases.Mapping;
+using LogDetective.Application.Sources;
 using LogDetective.Infrastructure.Databases.PostgreSql;
 using LogDetective.Infrastructure.Databases.QueryExecution;
 using LogDetective.Infrastructure.Databases.SqlServer;
@@ -180,6 +180,18 @@ public sealed class DatabaseQueryTests
         Assert.DoesNotContain("DROP", built.Sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("abc", built.Sql, StringComparison.Ordinal);
         Assert.Contains(built.Parameters, p => p.Value is string s && s.Contains("drop table", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Time_parameters_have_the_type_of_the_column()
+    {
+        var from = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.FromHours(4));
+        object Parameter(TimestampStorage storage, bool utc = true) => DatabaseQueryBuilder.Build(Request(new LogQuery { From = from }) with { TimestampStorage = storage, AssumeUtc = utc }).Parameters[0].Value;
+
+        Assert.Equal(new DateTime(2026, 12, 1, 6, 0, 0), Assert.IsType<DateTime>(Parameter(TimestampStorage.Unzoned)));
+        Assert.Equal(from.LocalDateTime, Assert.IsType<DateTime>(Parameter(TimestampStorage.Unzoned, utc: false)));
+        Assert.Equal(DateTimeKind.Utc, Assert.IsType<DateTime>(Parameter(TimestampStorage.Utc)).Kind);
+        Assert.IsType<DateTimeOffset>(Parameter(TimestampStorage.Offset));
     }
 
     [Fact]
@@ -425,5 +437,81 @@ public sealed class LokiConnectorTests
         Assert.Equal(["timeout three", "timeout two", "TIMEOUT one"], entries.Select(e => e.Body));
         Assert.Contains("direction=backward", handler.Requests[0], StringComparison.Ordinal);
         Assert.Contains("end=2001", handler.Requests[1], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(7)]
+    [InlineData(10)]
+    public async Task More_lines_at_one_moment_than_a_page_holds_are_all_read(int pageSize)
+    {
+        // Ten lines share each time, as in a burst of logs.
+        var stored = Enumerable.Range(0, 60).Select(i => (Ns: 1_000L + (i / 10), Line: $"line {i}")).ToArray();
+        var entries = await ReadAsync(stored, pageSize);
+        Assert.Equal(stored.Select(s => s.Line).Order(), entries.Select(e => e.Body).Order());
+        Assert.Equal(entries.Select(e => e.RecordId).Order(), (await ReadAsync(stored, 1000)).Select(e => e.RecordId).Order());
+        // Bookmarks keep the id, so it may not depend on the running process.
+        Assert.Equal("loki:1005:fcd1e57586ebec39", entries.Single(e => e.Body == "line 59").RecordId);
+    }
+
+    [Fact]
+    public async Task Too_many_lines_at_one_moment_are_an_error_and_not_a_short_result()
+    {
+        var stored = Enumerable.Range(0, 5_010).Select(i => (Ns: 2_000L, Line: $"line {i}")).Append((1_000L, "older")).ToArray();
+        var error = await Assert.ThrowsAsync<LogSourceException>(() => ReadAsync(stored, 1000));
+        Assert.Contains("narrower stream selector", error.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Answers like Loki: the newest lines before "end", at most "limit".</summary>
+    private static async Task<List<LogEntry>> ReadAsync((long Ns, string Line)[] stored, int pageSize)
+    {
+        var handler = new StubHandler(request =>
+        {
+            var query = request.RequestUri!.Query.TrimStart('?').Split('&').Select(p => p.Split('=')).ToDictionary(p => p[0], p => p[1]);
+            return Streams(stored.Where(s => s.Ns < long.Parse(query["end"])).OrderByDescending(s => s.Ns).Take(int.Parse(query["limit"])).ToArray());
+        });
+        var connector = new LokiLogConnector(Substitute.For<ISecretStore>(), new StubProvider(handler), TimeProvider.System, NullLogger<LokiLogConnector>.Instance);
+        var config = LogSourceConfiguration.From((HttpSourceSettings.BaseUrl, "http://localhost:3100"), (LokiSettings.Selector, "{app=\"api\"}"), (LokiSettings.PageSize, pageSize.ToString()));
+        return await connector.QueryAsync("src", config, new LogQuery { From = DateTimeOffset.UnixEpoch, To = DateTimeOffset.UnixEpoch.AddSeconds(1), MaxResults = 100_000 }, CancellationToken.None).ToListAsync();
+    }
+
+    [Fact]
+    public async Task Redirects_are_not_followed()
+    {
+        var port = FreePort();
+        using var server = new HttpListener { Prefixes = { $"http://localhost:{port}/" } };
+        server.Start();
+        var requests = 0;
+        _ = Task.Run(async () =>
+        {
+            while (true)
+            {
+                var context = await server.GetContextAsync();
+                requests++;
+                context.Response.Redirect($"http://localhost:{port}/elsewhere");
+                context.Response.Close();
+            }
+        });
+        using var handlers = new DefaultHttpHandlerProvider();
+        var connector = new LokiLogConnector(Substitute.For<ISecretStore>(), handlers, TimeProvider.System, NullLogger<LokiLogConnector>.Instance);
+        var config = LogSourceConfiguration.From((HttpSourceSettings.BaseUrl, $"http://localhost:{port}"), (LokiSettings.Selector, "{app=\"api\"}"));
+
+        var error = await Assert.ThrowsAsync<LogSourceException>(async () =>
+        {
+            await foreach (var _ in connector.QueryAsync("src", config, new LogQuery(), CancellationToken.None))
+            {
+            }
+        });
+
+        Assert.Equal(SourceErrorCategory.Configuration, error.Category);
+        Assert.Contains("/elsewhere", error.Message, StringComparison.Ordinal);
+        Assert.Equal(1, requests);
+    }
+
+    private static int FreePort()
+    {
+        using var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        return ((IPEndPoint)probe.LocalEndpoint).Port;
     }
 }

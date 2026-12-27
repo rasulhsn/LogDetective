@@ -1,0 +1,30 @@
+<UserControl x:Class="LogDetective.Desktop.Views.ReplayPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- DataContext: ReplayViewModel -->
+    <DockPanel Margin="4">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap" Margin="4"
+                   Text="Use the controls below. Every view then shows the recorded events up to the chosen moment. A silent service wrote no records; that does not prove that it was down."/>
+        <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Services}" Focusable="False">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Style="{StaticResource PanelBorder}" Padding="10,5" Margin="3" MinWidth="170">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Service}" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding Text}" Style="{StaticResource KindText}" FontSize="12"/>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <DataGrid ItemsSource="{Binding Recent}" SelectedItem="{Binding SelectedEntry}" SelectionMode="Single" Margin="0,4,0,0">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Newest first" Binding="{Binding Timestamp, Converter={StaticResource LocalTime}, ConverterParameter=HH:mm:ss.fff}" Width="105" MinWidth="105" ElementStyle="{StaticResource CellText}"/>
+                <DataGridTextColumn Header="Level" Binding="{Binding Severity}" Width="95" MinWidth="88" ElementStyle="{StaticResource CellText}"/>
+                <DataGridTextColumn Header="Service" Binding="{Binding ServiceName}" Width="110" MinWidth="80" ElementStyle="{StaticResource CellText}"/>
+                <DataGridTextColumn Header="Message" Binding="{Binding Body, Converter={StaticResource FirstLine}}" Width="*" MinWidth="120" ElementStyle="{StaticResource CellText}"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

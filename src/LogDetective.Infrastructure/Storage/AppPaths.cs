@@ -1,10 +1,12 @@
+using LogDetective.Application.Abstractions;
+
 namespace LogDetective.Infrastructure.Storage;
 
 /// <summary>
 /// User data locations (section 24.3). Application binaries stay in the install directory; workspace data,
 /// diagnostics and indexes live under the user's local application data, so updates never overwrite them.
 /// </summary>
-public sealed class AppPaths
+public sealed class AppPaths : IDataLocations
 {
     public AppPaths(string? dataDirectory = null)
     {
@@ -20,6 +22,11 @@ public sealed class AppPaths
     public string LogsDirectory => Path.Combine(DataDirectory, "logs");
 
     public string IndexDirectory => Path.Combine(DataDirectory, "index");
+
+    public string PluginsDirectory => Path.Combine(DataDirectory, "plugins");
+
+    /// <summary>Which plugins the user allowed, with the fingerprint of their files.</summary>
+    public string PluginApprovalsPath => Path.Combine(DataDirectory, "plugins.json");
 
     public void EnsureCreated()
     {

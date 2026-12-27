@@ -1,4 +1,5 @@
 using LogDetective.Application.Search;
+using LogDetective.Domain.Correlation;
 using LogDetective.Domain.Logs;
 using LogDetective.Domain.Queries;
 using LogDetective.Domain.Sources;
@@ -47,7 +48,7 @@ public sealed class QueryPlanner(TimeProvider time)
                 LocalConditions = localConditions,
             };
 
-            var streamQuery = Strip(query) with { PageSize = query.PageSize, MaxResults = query.MaxResults };
+            var streamQuery = Strip(query) with { PageSize = query.PageSize, MaxResults = query.MaxResults, Hints = query };
             return new PlannedQuery(plan, streamQuery, query);
         }
 
@@ -111,7 +112,7 @@ public sealed class QueryPlanner(TimeProvider time)
         {
             var supported = query.SearchMode == SearchMode.Regex
                 ? capabilities.SupportsRegex
-                : capabilities.SupportsFullTextSearch;
+                : capabilities.SupportsFullTextSearch && (!query.RequiresSubstringSearch || capabilities.SupportsSubstringSearch);
             if (supported)
             {
                 remoteQuery = remoteQuery with
@@ -131,8 +132,7 @@ public sealed class QueryPlanner(TimeProvider time)
 
         if (!string.IsNullOrWhiteSpace(query.CorrelationValue))
         {
-            var idFields = new[] { WellKnownFields.TraceId, WellKnownFields.CorrelationId, WellKnownFields.SpanId };
-            if (capabilities.SupportsServerSideFiltering && idFields.All(capabilities.ServerSideFilterFields.Contains))
+            if (capabilities.SupportsIdentifierSearch)
             {
                 remoteQuery = remoteQuery with { CorrelationValue = query.CorrelationValue };
                 remote.Add("Identifier match");
@@ -152,6 +152,12 @@ public sealed class QueryPlanner(TimeProvider time)
                            capabilities.ServerSideFilterFields.Contains(filter.Field);
             (pushDown ? remoteFilters : localFilters).Add(filter);
             (pushDown ? remote : local).Add(filter.ToString());
+            if (!pushDown && capabilities.SupportsIdentifierSearch && remoteQuery.CorrelationValue is null && IsIdentifierLookup(filter))
+            {
+                // The source looks in all identifier fields, so it returns a little more; the filter itself still runs locally.
+                remoteQuery = remoteQuery with { CorrelationValue = filter.Value };
+                remote.Add($"Records with the identifier \"{filter.Value}\"");
+            }
         }
 
         remoteQuery = remoteQuery with { Filters = remoteFilters };
@@ -185,6 +191,10 @@ public sealed class QueryPlanner(TimeProvider time)
             remoteQuery,
             residual);
     }
+
+    private static bool IsIdentifierLookup(LogFilter filter) =>
+        filter is { Operator: FilterOperator.Equals, Value: { } value, Field: WellKnownFields.TraceId or WellKnownFields.CorrelationId or WellKnownFields.SpanId } &&
+        IdentifierNormalizer.IsCaseless(value);
 
     private static PlannedQuery Unsupported(string sourceId, LogQuery query, IReadOnlyList<string> reasons) =>
         new(

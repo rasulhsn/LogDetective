@@ -1,18 +1,26 @@
 <UserControl x:Class="LogDetective.Desktop.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:LogDetective.Desktop.Controls">
+    <DockPanel>
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="26,8">
+        <DockPanel>
+            <Button Content="Save settings" Style="{StaticResource AccentButton}" controls:Look.Icon="{x:Static controls:Icons.Save}" Command="{Binding SaveCommand}"/>
+            <TextBlock Text="{Binding Message}" Style="{StaticResource PageStatusText}" Margin="12,0" TextWrapping="Wrap"/>
+        </DockPanel>
+    </Border>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="20,12" MaxWidth="760" HorizontalAlignment="Left">
+        <StackPanel Margin="28,20" MaxWidth="760" HorizontalAlignment="Left">
             <TextBlock Text="Settings" Style="{StaticResource PageTitle}"/>
 
             <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="260"/>
+                        <ColumnDefinition Width="290"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
-                        <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                        <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
                     </Grid.RowDefinitions>
 
                     <TextBlock Grid.Row="0" Text="GENERAL" Style="{StaticResource SectionHeader}" Margin="0,0,0,4"/>
@@ -38,15 +46,92 @@
                     <TextBlock Grid.Row="7" Text="Sources queried in parallel" VerticalAlignment="Center"/>
                     <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding MaxConcurrentSources}"/>
 
-                    <CheckBox Grid.Row="8" Grid.Column="1" Content="Warn before exporting records that may contain sensitive data" IsChecked="{Binding WarnBeforeSensitiveExport}"/>
+                    <TextBlock Grid.Row="8" Text="Search index of large files (MB, 0 = off)" VerticalAlignment="Center"
+                               ToolTip="Files over 8 MB are indexed while they are read. Later searches skip the parts that cannot match. The index does not contain log text."/>
+                    <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding MaxIndexMegabytes}"/>
+                    <StackPanel Grid.Row="9" Grid.Column="1" Orientation="Horizontal">
+                        <TextBlock Text="{Binding IndexUsage}" Style="{StaticResource MutedText}" VerticalAlignment="Center" Margin="3,0,8,0"/>
+                        <Button Content="Delete indexes" Command="{Binding ClearIndexesCommand}"/>
+                    </StackPanel>
+
+                    <CheckBox Grid.Row="10" Grid.Column="1" Content="Warn before exporting records that may contain sensitive data" IsChecked="{Binding WarnBeforeSensitiveExport}"/>
                 </Grid>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12" DataContext="{Binding Masking}">
+                <StackPanel>
+                    <TextBlock Text="MASKING OF SENSITIVE DATA" Style="{StaticResource SectionHeader}" Margin="0,0,0,4"/>
+                    <CheckBox Content="Hide sensitive values in views, visualizations, reports and exports" IsChecked="{Binding IsMaskingEnabled}"/>
+                    <TextBlock Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap" Margin="3,0,0,6"
+                               Text="Searching still uses the original values, and the log files are never changed. Automatic detection cannot find every sensitive value; check a report before you share it."/>
+                    <ItemsControl ItemsSource="{Binding Rules}" Focusable="False">
+                        <ItemsControl.ItemTemplate><DataTemplate><CheckBox Content="{Binding Name}" IsChecked="{Binding IsOn}"/></DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="Fields whose whole value is hidden, one per line" Style="{StaticResource FieldLabel}" Margin="3,8,0,0"/>
+                    <TextBox Text="{Binding SensitiveFields, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="90" VerticalScrollBarVisibility="Auto" FontFamily="{StaticResource MonoFont}"/>
+                    <TextBlock Text="Own rules: a name and a regular expression" Style="{StaticResource FieldLabel}" Margin="3,8,0,0"/>
+                    <ItemsControl ItemsSource="{Binding CustomRules}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" controls:Look.Icon="{x:Static controls:Icons.Close}" Command="{Binding DeleteCommand}"/>
+                                        <TextBox DockPanel.Dock="Left" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="180"/>
+                                        <TextBox Text="{Binding Pattern, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource MonoFont}"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Error}" Style="{StaticResource ErrorText}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button controls:Look.Icon="{x:Static controls:Icons.Add}" Content="Rule" Style="{StaticResource AddButton}" Command="{Binding AddRuleCommand}"/>
+                    <TextBlock Text="Try it" Style="{StaticResource FieldLabel}" Margin="3,8,0,0"/>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Show result" Command="{Binding ShowPreviewCommand}"/>
+                        <TextBox Text="{Binding Sample, UpdateSourceTrigger=PropertyChanged}"/>
+                    </DockPanel>
+                    <TextBlock Text="{Binding Preview}" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap" Margin="6,4"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12" DataContext="{Binding Plugins}">
+                <StackPanel>
+                    <TextBlock Text="PLUGINS" Style="{StaticResource SectionHeader}" Margin="0,0,0,4"/>
+                    <TextBlock TextWrapping="Wrap" Text="Plugins add source types, log formats and checks. Copy each one to its own folder in the plugin directory and restart Log Detective. A plugin runs only after you allow it."/>
+                    <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
+                        <Run Text="Plugin directory: " Foreground="{DynamicResource MutedForegroundBrush}"/>
+                        <Run Text="{Binding Directory, Mode=OneWay}" FontFamily="{StaticResource MonoFont}"/>
+                    </TextBlock>
+                    <TextBlock Text="No plugins are installed." Style="{StaticResource MutedText}" Margin="0,6,0,0"
+                               Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}"/>
+                    <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,10,0,0">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                                        <Button Content="Allow…" Visibility="{Binding CanAllow, Converter={StaticResource BoolToVisibility}}"
+                                                Command="{Binding DataContext.AllowCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                                        <Button Content="Block" Visibility="{Binding CanBlock, Converter={StaticResource BoolToVisibility}}"
+                                                Command="{Binding DataContext.BlockCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding Status}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding Details}" Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap"
+                                                   Visibility="{Binding HasDetails, Converter={StaticResource BoolToVisibility}}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                </StackPanel>
             </Border>
 
             <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="PRIVACY AND AI" Style="{StaticResource SectionHeader}" Margin="0,0,0,4"/>
+                    <TextBlock Text="PRIVACY" Style="{StaticResource SectionHeader}" Margin="0,0,0,4"/>
                     <TextBlock TextWrapping="Wrap" Text="No telemetry is collected and nothing is uploaded. Log data never leaves this computer unless you export it."/>
-                    <CheckBox Content="AI assistance (not available in this version; disabled by default)" IsEnabled="False" Margin="2,8,2,2"/>
                 </StackPanel>
             </Border>
 
@@ -64,16 +149,13 @@
                     <TextBlock Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
                                Text="Diagnostic logs contain application events only — no log payloads, passwords or tokens. Credentials are protected with Windows DPAPI."/>
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button Content="Open data folder" Command="{Binding OpenDataFolderCommand}"/>
-                        <Button Content="Open diagnostic logs" Command="{Binding OpenLogsFolderCommand}"/>
+                        <Button controls:Look.Icon="{x:Static controls:Icons.Folder}" Content="Open data folder" Command="{Binding OpenDataFolderCommand}"/>
+                        <Button controls:Look.Icon="{x:Static controls:Icons.Folder}" Content="Open diagnostic logs" Command="{Binding OpenLogsFolderCommand}"/>
                     </StackPanel>
                 </StackPanel>
             </Border>
 
-            <StackPanel Orientation="Horizontal">
-                <Button Content="Save settings" Style="{StaticResource AccentButton}" Command="{Binding SaveCommand}" MinWidth="120"/>
-                <TextBlock Text="{Binding Message}" VerticalAlignment="Center" Margin="10,0" Foreground="{DynamicResource SuccessBrush}"/>
-            </StackPanel>
         </StackPanel>
     </ScrollViewer>
+    </DockPanel>
 </UserControl>

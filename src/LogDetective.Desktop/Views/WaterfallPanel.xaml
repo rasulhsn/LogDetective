@@ -1,0 +1,44 @@
+<UserControl x:Class="LogDetective.Desktop.Views.WaterfallPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:charts="clr-namespace:LogDetective.Desktop.Controls.Charts"
+             x:Name="Root">
+    <!-- DataContext: TraceViewModel -->
+    <DockPanel Margin="4">
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Summary}" TextWrapping="Wrap" Margin="2,2,2,4"/>
+        <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Warnings}" Style="{StaticResource ProblemList}"/>
+        <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap" Margin="2,4,2,0"
+                   Text="Solid bar: the duration is in the logs · dashed bar: only the time between records is known · underlined: critical path · ✕ failed"/>
+        <Grid DockPanel.Dock="Top" Margin="0,0,18,0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="260"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <TextBlock Text="Service and operation" Style="{StaticResource FieldLabel}"/>
+            <charts:TimeRuler Grid.Column="1" From="{Binding From}" To="{Binding To}" Start="{Binding Start}" End="{Binding End}"/>
+        </Grid>
+        <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible" HorizontalContentAlignment="Stretch"
+                 VirtualizingPanel.VirtualizationMode="Recycling">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="Margin" Value="0"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Grid ToolTip="{Binding Tip}" Background="Transparent">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="258"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <DockPanel>
+                            <Border Width="{Binding Indent}"/>
+                            <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0">
+                                <Run Text="{Binding Span.Service, Mode=OneWay}" FontWeight="SemiBold"/>
+                                <Run Text="{Binding Span.Name, Mode=OneWay}" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                            </TextBlock>
+                        </DockPanel>
+                        <charts:SpanBar Grid.Column="1" Span="{Binding Span}" SeriesIndex="{Binding SeriesIndex}"
+                                        From="{Binding DataContext.From, ElementName=Root}" To="{Binding DataContext.To, ElementName=Root}" CursorTime="{Binding CursorTime, ElementName=Root}"/>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</UserControl>

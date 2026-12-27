@@ -1,0 +1,38 @@
+<UserControl x:Class="LogDetective.Desktop.Views.SequenceMatchPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root">
+    <!-- DataContext: SequenceMatchViewModel, or null -->
+    <Border Style="{StaticResource PanelBorder}" Padding="10,6" Visibility="{Binding Converter={StaticResource NullToVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Summary}" Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap"/>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom">
+                <ItemsControl ItemsSource="{Binding Issues}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate><TextBlock Text="{Binding Message, StringFormat='• {0}'}" TextWrapping="Wrap" FontSize="12"/></DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Style="{StaticResource MutedText}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"
+                           Text="&quot;Not observed&quot; means the event is not in the searched logs. The operation may still have happened."/>
+            </StackPanel>
+            <ListBox ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedStep, ElementName=Root, Mode=TwoWay}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Margin="0,4">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel ToolTip="{Binding Message}">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Gap}" Style="{StaticResource MutedText}" FontSize="12" Margin="8,0,0,0"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Time}" Style="{StaticResource MutedText}" FontSize="12" Margin="8,0,0,0"/>
+                            <TextBlock TextTrimming="CharacterEllipsis">
+                                <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold"/>
+                                <Run Text="{Binding Role, Mode=OneWay}" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                            </TextBlock>
+                            <TextBlock Text="{Binding State}" Style="{StaticResource KindText}" Margin="8,0,0,0" FontSize="12"/>
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+    </Border>
+</UserControl>

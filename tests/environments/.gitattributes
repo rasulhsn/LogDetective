@@ -1,0 +1,2 @@
+# The script runs in a Linux container; a checkout on Windows must not change its line ends.
+*.sh text eol=lf

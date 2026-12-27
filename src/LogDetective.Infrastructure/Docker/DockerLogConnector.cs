@@ -9,8 +9,6 @@ using LogDetective.Domain.Logs;
 using LogDetective.Domain.Queries;
 using LogDetective.Domain.Sources;
 using LogDetective.Infrastructure.Common;
-using LogDetective.Infrastructure.Files.Parsing;
-using Microsoft.Extensions.Logging;
 
 namespace LogDetective.Infrastructure.Docker;
 
@@ -27,7 +25,7 @@ public static class DockerSettings
 /// Docker container logs (FR-040..044): historical logs with timestamps, stdout and stderr, several containers at
 /// once, and live streaming. Only read operations are used; nothing is ever executed in a container.
 /// </summary>
-public sealed class DockerLogConnector(TimeProvider time, ILogger<DockerLogConnector> logger)
+public sealed class DockerLogConnector(TimeProvider time)
     : ILiveTailConnector, IConfigurableConnector, IConnectorDiscovery
 {
     /// <summary>Replaces the HTTP transport in tests.</summary>
@@ -172,12 +170,12 @@ public sealed class DockerLogConnector(TimeProvider time, ILogger<DockerLogConne
         {
             var container = containers.FirstOrDefault(c => Matches(c, name))
                             ?? throw new LogSourceException(SourceErrorCategory.Configuration, $"Container '{name}' was not found.");
-            var reader = new ContainerRecordReader(sourceId, container, time.GetUtcNow());
+            var reader = CreateReader(sourceId, container, time.GetUtcNow());
             await foreach (var line in client.ReadLogsAsync(container.Id,
                                configuration.GetBool(DockerSettings.Stdout, true), configuration.GetBool(DockerSettings.Stderr, true),
                                query.From, query.To, tail: null, follow: false, cancellationToken))
             {
-                if (reader.Push(line) is { } entry && verify.Matches(entry))
+                if (reader.Push(line.Text, line.Timestamp, NameOf(line.Stream)) is { } entry && verify.Matches(entry))
                 {
                     yield return entry;
                     if (++emitted >= query.MaxResults)
@@ -212,51 +210,30 @@ public sealed class DockerLogConnector(TimeProvider time, ILogger<DockerLogConne
         var endpoint = configuration.Get(DockerSettings.Endpoint)!;
         using var listClient = ClientFactory(endpoint);
         var containers = await listClient.ListContainersAsync(cancellationToken);
-        var channel = Channel.CreateBounded<TailEvent>(new BoundedChannelOptions(2048) { FullMode = BoundedChannelFullMode.Wait, SingleReader = true });
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-
-        var tasks = ConnectorSettingValues.SplitList(configuration.Get(DockerSettings.Containers)).Select(name => Task.Run(async () =>
+        var inputs = ConnectorSettingValues.SplitList(configuration.Get(DockerSettings.Containers)).Select(name => new Func<ChannelWriter<TailEvent>, CancellationToken, Task>(async (writer, stop) =>
         {
             var container = containers.FirstOrDefault(c => Matches(c, name));
             if (container is null)
             {
-                await channel.Writer.WriteAsync(new TailNotice(sourceId, $"Container '{name}' was not found.", TailNoticeKind.FileMissing), cts.Token);
+                await writer.WriteAsync(new TailNotice(sourceId, $"Container '{name}' was not found.", TailNoticeKind.FileMissing), stop);
                 return;
             }
 
             using var client = ClientFactory(endpoint);
-            var reader = new ContainerRecordReader(sourceId, container, time.GetUtcNow());
+            var reader = CreateReader(sourceId, container, time.GetUtcNow());
             await foreach (var line in client.ReadLogsAsync(container.Id,
                                configuration.GetBool(DockerSettings.Stdout, true), configuration.GetBool(DockerSettings.Stderr, true),
-                               since: null, until: null, tail: options.InitialLines, follow: true, cts.Token))
+                               since: null, until: null, tail: options.InitialLines, follow: true, stop))
             {
-                // A live stream cannot wait for the next line to finish a record: each line is shown as it arrives.
-                await channel.Writer.WriteAsync(new TailRecord(reader.Single(line)), cts.Token);
+                await writer.WriteAsync(new TailRecord(reader.Single(line.Text, line.Timestamp, NameOf(line.Stream))), stop);
             }
 
-            await channel.Writer.WriteAsync(new TailNotice(sourceId, $"The log stream of '{container.Name}' ended (container stopped).", TailNoticeKind.Info), cts.Token);
-        }, cts.Token)).ToArray();
+            await writer.WriteAsync(new TailNotice(sourceId, $"The log stream of '{container.Name}' ended (container stopped).", TailNoticeKind.Info), stop);
+        }));
 
-        _ = Task.WhenAll(tasks).ContinueWith(t =>
+        await foreach (var item in TailStreams.MergeAsync(inputs, cancellationToken))
         {
-            if (t.Exception is not null)
-            {
-                logger.LogInformation(t.Exception.GetBaseException(), "Docker tail ended with an error");
-            }
-
-            channel.Writer.TryComplete(t.Exception?.GetBaseException());
-        }, TaskScheduler.Default);
-
-        try
-        {
-            await foreach (var item in channel.Reader.ReadAllAsync(cancellationToken))
-            {
-                yield return item;
-            }
-        }
-        finally
-        {
-            await cts.CancelAsync();
+            yield return item;
         }
     }
 
@@ -267,96 +244,10 @@ public sealed class DockerLogConnector(TimeProvider time, ILogger<DockerLogConne
         string.Equals(container.Name, nameOrId, StringComparison.OrdinalIgnoreCase) ||
         (nameOrId.Length >= 6 && container.Id.StartsWith(nameOrId, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>
-    /// Turns the lines of one container into records. Exception continuation lines ("   at ...") are joined to the
-    /// line before them, separately for stdout and stderr.
-    /// </summary>
-    internal sealed class ContainerRecordReader
-    {
-        private static readonly PlainTextParser LineParser = new(headerMode: false);
-        private readonly string _sourceId;
-        private readonly DockerContainer _container;
-        private readonly DateTimeOffset _observedAt;
-        private readonly Dictionary<DockerStream, (MultilineAggregator Aggregator, Dictionary<long, DateTimeOffset?> Times)> _streams = [];
-        private readonly IReadOnlyDictionary<string, object?> _resource;
-        private long _lineNumber;
+    private static ContainerLogReader CreateReader(string sourceId, DockerContainer container, DateTimeOffset observedAt) => new(new ContainerOrigin(
+        sourceId, container.Name, $"docker:{container.ShortId}",
+        container.Labels.TryGetValue("com.docker.compose.service", out var service) ? service : container.Name, container.ShortId,
+        new Dictionary<string, object?> { ["container.id"] = container.Id, ["container.name"] = container.Name, ["container.image.name"] = container.Image }, observedAt));
 
-        public ContainerRecordReader(string sourceId, DockerContainer container, DateTimeOffset observedAt)
-        {
-            _sourceId = sourceId;
-            _container = container;
-            _observedAt = observedAt;
-            _resource = new Dictionary<string, object?>
-            {
-                ["container.id"] = container.Id,
-                ["container.name"] = container.Name,
-                ["container.image.name"] = container.Image,
-            };
-        }
-
-        public LogEntry? Push(DockerLogLine line)
-        {
-            if (!_streams.TryGetValue(line.Stream, out var state))
-            {
-                state = (new MultilineAggregator(LineParser), []);
-                _streams[line.Stream] = state;
-            }
-
-            var number = ++_lineNumber;
-            state.Times[number] = line.Timestamp;
-            return state.Aggregator.Push(line.Text, number) is { } record ? ToEntry(record, line.Stream, state.Times) : null;
-        }
-
-        public IEnumerable<LogEntry> Flush()
-        {
-            foreach (var (stream, state) in _streams)
-            {
-                if (state.Aggregator.Flush() is { } record)
-                {
-                    yield return ToEntry(record, stream, state.Times);
-                }
-            }
-        }
-
-        public LogEntry Single(DockerLogLine line)
-        {
-            var number = ++_lineNumber;
-            return Normalize([line.Text], line.Timestamp, number, line.Stream);
-        }
-
-        private LogEntry ToEntry(RawRecord record, DockerStream stream, Dictionary<long, DateTimeOffset?> times)
-        {
-            times.TryGetValue(record.FirstLineNumber, out var timestamp);
-            foreach (var key in times.Keys.Where(k => k <= record.FirstLineNumber + record.Lines.Count - 1).ToList())
-            {
-                times.Remove(key);
-            }
-
-            return Normalize(record.Lines, timestamp, record.FirstLineNumber, stream);
-        }
-
-        private LogEntry Normalize(IReadOnlyList<string> lines, DateTimeOffset? timestamp, long number, DockerStream stream)
-        {
-            var context = new ParseContext
-            {
-                SourceId = _sourceId,
-                InputIndex = 0,
-                InputName = _container.Name,
-                Resource = _resource,
-                AssumeUtcForUnzoned = true,
-                ObservedAt = _observedAt,
-            };
-
-            var entry = TextRecordNormalizer.Normalize(
-                lines, timestamp, $"docker:{_container.ShortId}:{number}", $"{_container.Name}:{number}", context,
-                new Dictionary<string, object?> { ["docker.stream"] = stream == DockerStream.Stderr ? "stderr" : "stdout" });
-
-            return entry with
-            {
-                ServiceName = entry.ServiceName ??
-                              (_container.Labels.TryGetValue("com.docker.compose.service", out var service) ? service : _container.Name),
-                HostName = entry.HostName ?? _container.ShortId,
-            };
-        }
-    }
+    private static string NameOf(DockerStream stream) => stream == DockerStream.Stderr ? "stderr" : "stdout";
 }

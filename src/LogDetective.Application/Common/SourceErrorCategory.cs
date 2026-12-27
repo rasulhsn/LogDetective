@@ -53,6 +53,7 @@ public static class ErrorClassifier
         FileNotFoundException or DirectoryNotFoundException => (SourceErrorCategory.SourceUnavailable, true),
         IOException => (SourceErrorCategory.SourceUnavailable, true),
         System.Net.Http.HttpRequestException => (SourceErrorCategory.Connection, true),
+        InvalidDataException => (SourceErrorCategory.Parsing, false),
         FormatException or InvalidCastException => (SourceErrorCategory.DataConversion, false),
         _ => (SourceErrorCategory.Unknown, false),
     };

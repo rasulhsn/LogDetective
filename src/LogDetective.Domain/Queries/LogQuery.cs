@@ -24,6 +24,12 @@ public sealed record LogQuery
 
     public bool CaseSensitive { get; init; }
 
+    /// <summary>
+    /// The text must be searched as a substring. Sources that search whole words then return their records unfiltered
+    /// and the text is checked locally, so nothing is missed.
+    /// </summary>
+    public bool RequiresSubstringSearch { get; init; }
+
     /// <summary>Severities to include. Empty means all severities.</summary>
     public IReadOnlySet<LogSeverity> Severities { get; init; } = new HashSet<LogSeverity>();
 
@@ -34,6 +40,12 @@ public sealed record LogQuery
 
     /// <summary>Native, source-specific query (LogQL, Query DSL, SQL). Never portable across providers.</summary>
     public string? NativeQuery { get; init; }
+
+    /// <summary>
+    /// Conditions that are checked on this machine for every record the connector returns. A local connector may use them to
+    /// leave out records that certainly do not meet them. It can also ignore them.
+    /// </summary>
+    public LogQuery? Hints { get; init; }
 
     public int PageSize { get; init; } = 500;
 

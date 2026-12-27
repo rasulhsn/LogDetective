@@ -10,7 +10,8 @@ public sealed record PreparedInput(
     LogInput Input,
     DetectedEncoding Encoding,
     FormatDetection Format,
-    bool IsJsonArray)
+    bool IsJsonArray,
+    IReadOnlyList<string> FirstLines)
 {
     private const int SampleBytes = 64 * 1024;
 
@@ -28,7 +29,8 @@ public sealed record PreparedInput(
         var sample = buffer.AsSpan(0, read);
         var detected = EncodingDetector.Detect(sample);
         var encodingSetting = configuration.Get(FileSourceSettings.Encoding);
-        if (encodingSetting is not null && !encodingSetting.Equals("auto", StringComparison.OrdinalIgnoreCase))
+        // A byte order mark states the encoding, so it counts more than the setting.
+        if (detected.PreambleLength == 0 && encodingSetting is not null && !encodingSetting.Equals("auto", StringComparison.OrdinalIgnoreCase))
         {
             detected = new DetectedEncoding(EncodingDetector.Resolve(encodingSetting), detected.PreambleLength,
                 DetectionConfidence.High, "Configured by the user");
@@ -49,14 +51,10 @@ public sealed record PreparedInput(
             isJsonArray &= parserSetting is "json" or JsonLinesParser.ParserId;
         }
 
-        return new PreparedInput(input, detected, detection, isJsonArray);
+        return new PreparedInput(input, detected, detection, isJsonArray, lines);
     }
 
-    public StreamReader OpenReader()
-    {
-        // BOM detection stays on so a BOM is consumed; otherwise the decided encoding is used.
-        return new StreamReader(Input.Open(), Encoding.Encoding, detectEncodingFromByteOrderMarks: true, bufferSize: 64 * 1024);
-    }
+    public LineReader OpenReader(int maxLineChars) => new(Input.Open(), Encoding.Encoding, maxLineChars);
 
     private static List<string> SplitSampleLines(string text, bool complete)
     {

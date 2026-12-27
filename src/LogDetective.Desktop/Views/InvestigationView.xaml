@@ -1,0 +1,96 @@
+<UserControl x:Class="LogDetective.Desktop.Views.InvestigationView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:LogDetective.Desktop.Controls"
+             xmlns:views="clr-namespace:LogDetective.Desktop.Views"
+             xmlns:charts="clr-namespace:LogDetective.Desktop.Controls.Charts"
+             x:Name="Page">
+    <UserControl.InputBindings>
+        <KeyBinding Key="Space" Modifiers="Control" Command="{Binding Replay.TogglePlayCommand}"/>
+        <KeyBinding Key="Right" Modifiers="Alt" Command="{Binding Replay.NextCommand}"/>
+        <KeyBinding Key="Left" Modifiers="Alt" Command="{Binding Replay.PreviousCommand}"/>
+    </UserControl.InputBindings>
+    <Grid Margin="16,12,16,10">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" controls:Look.Icon="{x:Static controls:Icons.Search}" Content="Open transaction in Log Explorer" Command="{Binding OpenTransactionInExplorerCommand}"/>
+                <Button controls:Look.Icon="{x:Static controls:Icons.Refresh}" Content="Analyze again" Command="{Binding AnalyzeCommand}" ToolTip="F5. Uses the records in the Log Explorer."/>
+                <Button Content="Cancel" Command="{Binding AnalyzeCancelCommand}" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}"/>
+                <TextBlock Text="{Binding Status}" Style="{StaticResource PageStatusText}" Margin="8,0"/>
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Notes}" Style="{StaticResource ProblemList}"/>
+        </StackPanel>
+
+        <Grid Grid.Row="1" Margin="0,4,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="250" MinWidth="180"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*" MinWidth="300"/><ColumnDefinition Width="8"/><ColumnDefinition Width="270" MinWidth="0"/>
+            </Grid.ColumnDefinitions>
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top">
+                    <CheckBox DockPanel.Dock="Right" Content="Problems" IsChecked="{Binding OnlyProblems}" VerticalAlignment="Center" ToolTip="Only transactions with errors or incomplete data"/>
+                    <TextBox Style="{StaticResource SearchBox}" Tag="Identifier or service" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}"/>
+                </DockPanel>
+                <ListBox ItemsSource="{Binding Transactions}" SelectedItem="{Binding SelectedTransaction}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel ToolTip="{Binding Issues}">
+                                <TextBlock Text="{Binding Id}" Style="{StaticResource KindText}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Services}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock FontSize="11" Style="{StaticResource MutedText}" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding Start, Mode=OneWay, Converter={StaticResource LocalTime}, ConverterParameter='MM-dd HH:mm:ss'}"/>
+                                    <Run Text="{Binding Records, Mode=OneWay, Converter={StaticResource Counted}, ConverterParameter='· |record'}"/>
+                                    <Run Text="{Binding Errors, Mode=OneWay, Converter={StaticResource Counted}, ConverterParameter='· |error'}"/>
+                                    <Run Text="{Binding Duration, Mode=OneWay, Converter={StaticResource LdqlValue}, StringFormat='· {0}'}"/>
+                                </TextBlock>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
+
+            <Grid Grid.Column="2">
+                <TabControl x:Name="Tabs">
+                    <TabItem Header="Waterfall"><views:WaterfallPanel DataContext="{Binding Trace}" CursorTime="{Binding DataContext.CursorTime, ElementName=Page}"/></TabItem>
+                    <TabItem Header="Sequence">
+                        <DockPanel>
+                            <ItemsControl DockPanel.Dock="Bottom" ItemsSource="{Binding Trace.Diagram.Notes}" Focusable="False" Margin="6,2">
+                                <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock DockPanel.Dock="Bottom" Margin="6,2" Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap"
+                                       Text="Filled arrow: the caller waited · open arrow: it did not, or this is not known · dashed: return or inferred · bar at the left: ran in parallel · ✕ failed"/>
+                            <ScrollViewer DockPanel.Dock="Top" x:Name="DiagramHeader" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Focusable="False">
+                                <charts:SequenceDiagramView Diagram="{Binding Trace.Diagram}" IsHeader="True"/>
+                            </ScrollViewer>
+                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Visible" ScrollChanged="OnDiagramScrolled" Focusable="False">
+                                <charts:SequenceDiagramView Diagram="{Binding Trace.Diagram}" SelectedEntry="{Binding SelectedEntry}" CursorTime="{Binding CursorTime}" VerticalAlignment="Top"/>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </TabItem>
+                    <TabItem Header="Service map"><views:ServiceMapPanel DataContext="{Binding Map}"/></TabItem>
+                    <TabItem Header="Timeline"><views:TimelinePanel DataContext="{Binding Timeline}" CursorTime="{Binding DataContext.CursorTime, ElementName=Page}"/></TabItem>
+                    <TabItem Header="Time machine"><views:ReplayPanel DataContext="{Binding Replay}"/></TabItem>
+                </TabControl>
+                <Border Background="{DynamicResource PanelBackgroundBrush}" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <ContentControl Style="{StaticResource EmptyState}" controls:Look.Icon="{x:Static controls:Icons.Flow}" Tag="Nothing to investigate yet">
+                            These views use the records of the Log Explorer. Run a search first.
+                        </ContentControl>
+                        <Button controls:Look.Icon="{x:Static controls:Icons.Search}" Content="Go to the Log Explorer" Command="{Binding GoExplorerCommand}" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+            <GridSplitter Grid.Column="3" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
+            <Border Grid.Column="4" Style="{StaticResource PanelBorder}">
+            <DockPanel>
+                <Button DockPanel.Dock="Top" controls:Look.Icon="{x:Static controls:Icons.Search}" Content="Show in Log Explorer" Command="{Binding ShowRecordInExplorerCommand}" HorizontalAlignment="Left" Margin="8,8,8,0"
+                        Visibility="{Binding SelectedEntry, Converter={StaticResource NullToVisibility}}"/>
+                <views:LogDetailPanel DataContext="{Binding Detail}"/>
+            </DockPanel>
+            </Border>
+        </Grid>
+
+        <views:ReplayBar Grid.Row="2" DataContext="{Binding Replay}" Margin="0,6,0,0"/>
+    </Grid>
+</UserControl>

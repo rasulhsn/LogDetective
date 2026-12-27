@@ -36,6 +36,11 @@ public static class IdentifierNormalizer
         return a is not null && string.Equals(a, b, StringComparison.Ordinal);
     }
 
+    /// <summary>Hexadecimal ids and numbers: connectors look for both cases and both GUID spellings of these.</summary>
+    public static bool IsCaseless(string value) =>
+        value.Length >= 4 && value.All(c => char.IsAsciiHexDigit(c) || c == '-') &&
+        (value == value.ToLowerInvariant() || value == value.ToUpperInvariant());
+
     private static bool IsHex(string value)
     {
         foreach (var c in value)

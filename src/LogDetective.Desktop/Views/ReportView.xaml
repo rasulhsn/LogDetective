@@ -1,0 +1,44 @@
+<UserControl x:Class="LogDetective.Desktop.Views.ReportView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:LogDetective.Desktop.Controls">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,20" MaxWidth="760" HorizontalAlignment="Left">
+            <TextBlock Text="Investigation report" Style="{StaticResource PageTitle}"/>
+            <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,8"
+                       Text="Collects the results of the other pages in one file. Everything that makes the data incomplete is always stated in the report."/>
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="Title" Style="{StaticResource FormLabel}"/>
+                    <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="Summary in your own words (optional)" Style="{StaticResource FormLabel}"/>
+                    <TextBox Text="{Binding Summary, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" Height="110" VerticalScrollBarVisibility="Auto"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="CONTENT" Style="{StaticResource SectionHeader}" Margin="0,0,0,4"/>
+                    <CheckBox Content="{Binding FindingsText}" IsChecked="{Binding IncludeFindings}"/>
+                    <CheckBox Content="{Binding TransactionText}" IsChecked="{Binding IncludeTransaction}"/>
+                    <CheckBox Content="Service map" IsChecked="{Binding IncludeMap}"/>
+                    <CheckBox Content="Timeline" IsChecked="{Binding IncludeTimeline}"/>
+                    <CheckBox Content="{Binding BookmarksText}" IsChecked="{Binding IncludeBookmarks}"/>
+                    <CheckBox Content="{Binding NotesText}" IsChecked="{Binding IncludeNotes}"/>
+                    <CheckBox Content="{Binding QueryText}" IsChecked="{Binding IncludeQuery}"/>
+                    <CheckBox Content="{Binding PatternsText}" IsChecked="{Binding IncludePatterns}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <CheckBox Content="{Binding RecordsText}" IsChecked="{Binding IncludeRecords}" VerticalAlignment="Center"/>
+                        <TextBox Text="{Binding MaxRecords}" Width="70" IsEnabled="{Binding IncludeRecords}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <CheckBox Content="Hide sensitive values in this report" IsChecked="{Binding MaskSensitive}" ToolTip="Uses the rules from Settings, even when masking is switched off there"/>
+            <WrapPanel Margin="0,8">
+                <Button controls:Look.Icon="{x:Static controls:Icons.Report}" Content="Save as PDF…" Style="{StaticResource AccentButton}" Command="{Binding SavePdfCommand}"/>
+                <Button controls:Look.Icon="{x:Static controls:Icons.Code}" Content="Save as HTML…" Command="{Binding SaveHtmlCommand}"/>
+                <Button Content="Cancel" Command="{Binding CancelCommand}" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}"/>
+            </WrapPanel>
+            <TextBlock Text="{Binding Status}" Style="{StaticResource PageStatusText}" TextWrapping="Wrap"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

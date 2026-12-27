@@ -1,11 +1,12 @@
 using LogDetective.Application.Abstractions;
+using LogDetective.Application.Masking;
 using LogDetective.Application.Settings;
 using LogDetective.Infrastructure.Files;
 
 namespace LogDetective.Desktop.Services;
 
 /// <summary>The current user settings, applied to the services that depend on them.</summary>
-public sealed class SettingsState(ISettingsStore store, FileConnectorOptions fileOptions, ThemeService theme)
+public sealed class SettingsState(ISettingsStore store, FileConnectorOptions fileOptions, SensitiveDataMasker masker, ThemeService theme)
 {
     public AppSettings Current { get; private set; } = new();
 
@@ -28,6 +29,8 @@ public sealed class SettingsState(ISettingsStore store, FileConnectorOptions fil
     private void Apply()
     {
         fileOptions.AssumeUtcForUnzoned = Current.UnzonedTimestamps == UnzonedTimestampHandling.AssumeUtc;
+        fileOptions.MaxIndexBytes = Current.MaxIndexMegabytes * 1024L * 1024;
+        masker.Configure(Current.Masking);
         theme.Apply(Current.Theme);
     }
 }

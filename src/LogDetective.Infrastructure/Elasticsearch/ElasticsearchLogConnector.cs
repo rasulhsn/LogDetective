@@ -38,6 +38,9 @@ public sealed class ElasticsearchLogConnector(
     TimeProvider time,
     ILogger<ElasticsearchLogConnector> logger) : ILogSourceConnector, IConfigurableConnector, IConnectorDiscovery
 {
+    /// <summary>The most documents that a server returns at once unless its settings were changed.</summary>
+    private const int MaxPageSize = 10_000;
+
     public string ProviderId => ElasticsearchSettings.ProviderId;
 
     public string DisplayName => "Elasticsearch / OpenSearch";
@@ -47,14 +50,13 @@ public sealed class ElasticsearchLogConnector(
     public LogSourceCapabilities Capabilities { get; } = new()
     {
         SupportsPagination = true,
-        SupportsServerSideFiltering = true,
+        SupportsIdentifierSearch = true,
         SupportsFullTextSearch = true,
         SupportsTimeFiltering = true,
         SupportsSeverityFiltering = true,
         SupportsFieldDiscovery = true,
         SupportsStableOrdering = true,
         DefaultLookback = TimeSpan.FromHours(24),
-        ServerSideFilterFields = new HashSet<string> { WellKnownFields.TraceId, WellKnownFields.CorrelationId, WellKnownFields.SpanId },
     };
 
     public string? SecurityNotice => null;
@@ -224,7 +226,7 @@ public sealed class ElasticsearchLogConnector(
     {
         var index = configuration.Get(ElasticsearchSettings.Index)!;
         var timestampField = configuration.Get(ElasticsearchSettings.TimestampField) ?? "@timestamp";
-        var pageSize = Math.Clamp(configuration.GetInt(ElasticsearchSettings.PageSize, 1000), 1, 10_000);
+        var pageSize = Math.Clamp(configuration.GetInt(ElasticsearchSettings.PageSize, 1000), 1, MaxPageSize);
         var verify = LocalQueryFilter.Compile(new LogQuery
         {
             SearchText = query.SearchText,
@@ -257,11 +259,13 @@ public sealed class ElasticsearchLogConnector(
             var emitted = 0;
             while (emitted < query.MaxResults)
             {
+                // Without a point-in-time the next page starts at the boundary again and needs room for the documents already known.
+                var size = Math.Min(pageSize + seenAtBoundary.Count, MaxPageSize);
                 var body = ElasticsearchQueryBuilder.Build(query, new ElasticsearchSearchOptions
                 {
                     TimestampField = timestampField,
                     LevelField = configuration.Get(ElasticsearchSettings.LevelField),
-                    PageSize = pageSize,
+                    PageSize = size,
                     PitId = pitId,
                     SearchAfter = searchAfter,
                 });
@@ -299,7 +303,7 @@ public sealed class ElasticsearchLogConnector(
                             continue;
                         }
 
-                        pageIds.Add((id, lastSort[0].TryGetInt64(out var sv) ? sv : null));
+                        pageIds.Add((id, lastSort[0].ValueKind == JsonValueKind.Number && lastSort[0].TryGetInt64(out var sv) ? sv : null));
                     }
 
                     fresh++;
@@ -311,9 +315,8 @@ public sealed class ElasticsearchLogConnector(
                     }
                 }
 
-                if (count < pageSize || fresh == 0)
+                if (count < size)
                 {
-                    // fresh == 0: more documents share one timestamp than fit in a page; stop rather than loop.
                     yield break;
                 }
 
@@ -323,9 +326,17 @@ public sealed class ElasticsearchLogConnector(
                     continue;
                 }
 
-                if (!lastSort[0].TryGetInt64(out var last))
+                // Stopping without a word would hide every older document.
+                if (lastSort[0].ValueKind != JsonValueKind.Number || !lastSort[0].TryGetInt64(out var last))
                 {
-                    yield break;
+                    throw new LogSourceException(SourceErrorCategory.UnsupportedQuery,
+                        $"Only the first {emitted:N0} matching documents could be read: '{timestampField}' is not a date field, so the server cannot continue from it.");
+                }
+
+                if (fresh == 0)
+                {
+                    throw new LogSourceException(SourceErrorCategory.UnsupportedQuery,
+                        $"More than {MaxPageSize:N0} documents have the same time, and this server cannot deliver more for one moment. Narrow the search.");
                 }
 
                 if (boundaryValue != last)
