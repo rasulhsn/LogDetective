@@ -424,3 +424,14 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Log Detective
+bin/
+obj/
+.vscode/
+.idea/
+TestResults/
+Thumbs.db
+.DS_Store
+# Source folder, not log output
+!src/LogDetective.Domain/Logs/

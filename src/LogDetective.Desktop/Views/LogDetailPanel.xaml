@@ -1,0 +1,64 @@
+<UserControl x:Class="LogDetective.Desktop.Views.LogDetailPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:LogDetective.Desktop.ViewModels">
+    <!-- DataContext: LogDetailViewModel (null when nothing is selected) -->
+    <Grid>
+        <TextBlock Text="Select a record to see its details." Style="{StaticResource MutedText}" Margin="12"
+                   Visibility="{Binding Converter={StaticResource NullToCollapsed}, FallbackValue=Visible, TargetNullValue=Visible}"/>
+        <DockPanel Visibility="{Binding Converter={StaticResource NullToVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Summary}" Style="{StaticResource MutedText}" Margin="10,6,10,2" FontSize="11"/>
+            <TabControl BorderThickness="0,1,0,0">
+                <TabItem Header="Fields">
+                    <DataGrid ItemsSource="{Binding Fields}" ClipboardCopyMode="ExcludeHeader" SelectionMode="Extended" BorderThickness="0"
+                              ToolTip="Ctrl+C copies the selected rows">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Group" Binding="{Binding Group}" Width="110">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}"/>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Field" Binding="{Binding Name}" Width="170"/>
+                            <DataGridTextColumn Header="Value" Binding="{Binding Value, Converter={StaticResource FirstLine}}" Width="*">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
+                                        <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+                                        <Setter Property="ToolTip" Value="{Binding Value}"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
+                <TabItem Header="Raw">
+                    <TextBox Text="{Binding Raw, Mode=OneWay}" Style="{StaticResource CodeBox}"/>
+                </TabItem>
+                <TabItem Header="JSON" Visibility="{Binding HasJson, Converter={StaticResource BoolToVisibility}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="4"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TreeView ItemsSource="{Binding JsonTree}" Padding="4">
+                            <TreeView.ItemTemplate>
+                                <HierarchicalDataTemplate DataType="{x:Type vm:JsonTreeNode}" ItemsSource="{Binding Children}">
+                                    <TextBlock FontFamily="{StaticResource MonoFont}">
+                                        <Run Text="{Binding Name, Mode=OneWay}" Foreground="{DynamicResource AccentBrush}"/>
+                                        <Run Text="{Binding Value, Mode=OneWay}"/>
+                                    </TextBlock>
+                                </HierarchicalDataTemplate>
+                            </TreeView.ItemTemplate>
+                        </TreeView>
+                        <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch"/>
+                        <TextBox Grid.Column="2" Text="{Binding PrettyJson, Mode=OneWay}" Style="{StaticResource CodeBox}"/>
+                    </Grid>
+                </TabItem>
+                <TabItem Header="Exception" Visibility="{Binding HasException, Converter={StaticResource BoolToVisibility}}">
+                    <TextBox Text="{Binding ExceptionText, Mode=OneWay}" Style="{StaticResource CodeBox}"/>
+                </TabItem>
+            </TabControl>
+        </DockPanel>
+    </Grid>
+</UserControl>

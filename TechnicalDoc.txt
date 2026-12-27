@@ -1,0 +1,2432 @@
+# LOG DETECTIVE
+## Software Requirements Specification (SRS) & Technical Architecture Document (TAD)
+
+**Document version:** 1.0  
+**Status:** Architecture baseline  
+**Product type:** Windows Desktop Application  
+**License model:** Free / Open Source-ready  
+**Target platform:** Windows 10/11 x64  
+**Primary language:** C#  
+**Runtime:** .NET 10 LTS  
+**UI Framework:** WPF  
+**Architecture style:** Modular Monolith + Connector/Adapter Architecture
+
+---
+
+# PART I — SOFTWARE REQUIREMENTS SPECIFICATION
+
+# 1. Product Overview
+
+## 1.1. Product Vision
+
+Log Detective is a universal desktop log investigation application that allows developers, system administrators, DevOps engineers, and technical support teams to inspect, search, correlate, and analyze application and infrastructure logs from different sources through a single interface.
+
+The application must support both:
+
+1. **Direct Query Mode:** Connect to an external log source and execute queries directly against it.
+2. **Local Analysis Mode:** Read, parse, index, and analyze locally available log data.
+
+The application must provide a consistent investigation experience regardless of the underlying log storage technology.
+
+## 1.2. Core Problem
+
+Developers frequently investigate logs distributed across different systems:
+
+- Local and remote log files.
+- SQL Server and PostgreSQL databases.
+- Grafana Loki.
+- Elasticsearch.
+- Docker containers.
+- Windows Event Logs.
+
+Each system has different query languages, data formats, APIs, and pagination mechanisms.
+
+Switching between these systems makes investigations slower and complicates cross-service troubleshooting.
+
+Log Detective addresses this problem by introducing:
+
+- Unified log representation.
+- Unified filtering and searching.
+- Source-specific query translation.
+- Cross-source correlation.
+- Error grouping.
+- Timeline analysis.
+- Local indexing.
+- Investigation workspaces.
+
+## 1.3. Product Principles
+
+The following principles are mandatory:
+
+1. **Local-first:** User data stays on the user's computer by default.
+2. **Read-only:** External log sources are never modified.
+3. **Non-destructive:** Original log data is preserved.
+4. **Connector-based:** New sources can be added without modifying the analysis engine.
+5. **Performance-first:** Large datasets must not require loading everything into RAM.
+6. **Responsive UI:** Long-running operations must never block the UI thread.
+7. **Transparent execution:** Users must understand whether a query runs remotely or locally.
+8. **Capability-aware:** Unsupported operations must be communicated instead of silently producing incorrect results.
+9. **Extensible:** New parsers, connectors, and analysis capabilities should be independently implementable.
+10. **No mandatory cloud dependency:** The application must work without an internet connection when using local sources.
+
+# 2. Target Users
+
+## 2.1. Backend Developers
+
+Typical activities:
+
+- Investigating exceptions.
+- Finding a request using Correlation ID.
+- Understanding request execution across microservices.
+- Comparing production and development logs.
+- Identifying recurring failures.
+
+## 2.2. DevOps Engineers
+
+Typical activities:
+
+- Investigating Docker container logs.
+- Querying Loki.
+- Inspecting service failures.
+- Finding errors during deployments.
+- Investigating infrastructure events.
+
+## 2.3. Database Engineers
+
+Typical activities:
+
+- Inspecting application log tables.
+- Searching failed transactions.
+- Finding repeated database errors.
+- Investigating query-related failures.
+
+## 2.4. System Administrators
+
+Typical activities:
+
+- Inspecting Windows Event Logs.
+- Investigating application crashes.
+- Searching system errors.
+- Reviewing infrastructure events.
+
+# 3. Scope
+
+## 3.1. Initial Supported Sources
+
+| Source | Initial support | Connection type |
+|---|---|---|
+| LOG / TXT files | Yes | Local |
+| JSON / JSONL / NDJSON | Yes | Local |
+| CSV | Yes | Local |
+| ZIP / GZIP | Yes | Local |
+| SQL Server | Yes | Direct |
+| PostgreSQL | Yes | Direct |
+| Grafana Loki | Yes | HTTP API / WebSocket |
+| Elasticsearch | Yes | REST API |
+| Docker | Yes | Docker Engine API |
+| Windows Event Logs | Yes | Windows Event Log API |
+
+## 3.2. Explicitly Out of Scope for Version 1
+
+The following are not part of the initial release:
+
+- Writing or modifying external logs.
+- Centralized log ingestion infrastructure.
+- Replacing Loki, Elasticsearch, or Grafana.
+- Hosting a cloud logging platform.
+- Mandatory user registration.
+- Team collaboration and remote workspace synchronization.
+- Automatic deployment agents.
+- Automatic remediation of application errors.
+- Production monitoring alerts requiring a cloud service.
+- Automatic discovery of arbitrary remote machines.
+- Full distributed tracing backend replacement.
+
+These capabilities may be evaluated in future versions.
+
+# 4. Functional Requirements
+
+## 4.1. Application and Workspace Management
+
+**FR-001 — Workspace Creation**
+
+Users must be able to create multiple workspaces.
+
+A workspace represents an investigation context, for example:
+
+- Payment Service Investigation.
+- Production Incident 2026-12-04.
+- Database Performance Investigation.
+- Windows Server Troubleshooting.
+
+**FR-002 — Workspace Contents**
+
+Each workspace may contain:
+
+- Source configurations.
+- Saved queries.
+- Saved filters.
+- Investigation notes.
+- Bookmarks.
+- Local analysis sessions.
+- Source-specific mappings.
+- Dashboard configurations.
+
+**FR-003 — Workspace Persistence**
+
+Workspace configuration must be persisted locally.
+
+**FR-004 — Workspace Import/Export**
+
+Users must be able to export and import workspace configurations.
+
+Exported workspace files must not include passwords, access tokens, or other secrets.
+
+**FR-005 — Recent Activity**
+
+The application should display recently opened workspaces, files, and sources.
+
+**FR-006 — Source Management**
+
+Users must be able to:
+
+- Add a source.
+- Edit a source.
+- Remove a source.
+- Test connectivity.
+- Enable or disable a source.
+- View connection status.
+- Rename a source.
+- Duplicate a source configuration without duplicating credentials.
+
+## 4.2. File-Based Log Analysis
+
+**FR-007 — Supported File Formats**
+
+Initial support:
+
+- `.log`
+- `.txt`
+- `.json`
+- `.jsonl`
+- `.ndjson`
+- `.csv`
+- `.xml`
+- `.zip`
+- `.gz`
+
+Unsupported or unknown formats must be handled gracefully.
+
+**FR-008 — File Opening**
+
+Users must be able to open files through:
+
+- File picker.
+- Drag and drop.
+- Recent files.
+- Open folder.
+- Workspace source configuration.
+
+**FR-009 — Large File Processing**
+
+The application must support files larger than available RAM through streaming processing.
+
+The application must not load an entire multi-gigabyte file into memory.
+
+**FR-010 — Multiple File Analysis**
+
+Users must be able to select multiple files and investigate them as a combined source.
+
+**FR-011 — File Rotation**
+
+The application should support common rotated log patterns:
+
+- `application.log`
+- `application.log.1`
+- `application.log.2`
+- `application-2026-12-04.log`
+- `application.log.1.gz`
+
+**FR-012 — Multiline Log Support**
+
+The parser must support multiline records, especially:
+
+- .NET exceptions.
+- Java stack traces.
+- Python tracebacks.
+- Custom multiline messages.
+
+Users must be able to define multiline parsing rules.
+
+**FR-013 — Encoding Detection**
+
+The application should detect common encodings:
+
+- UTF-8.
+- UTF-8 BOM.
+- UTF-16 LE/BE.
+- Windows-1252.
+- Other explicitly configured encodings.
+
+If detection is uncertain, the user must be able to override it.
+
+**FR-014 — File Tail**
+
+Users must be able to follow files as new lines are appended.
+
+Supported operations:
+
+- Start.
+- Pause.
+- Resume.
+- Stop.
+- Clear current view.
+- Filter incoming events.
+
+The application must detect file rotation and truncation.
+
+**FR-015 — Automatic Format Detection**
+
+The application should inspect sample records and suggest a parser.
+
+Automatic detection must not silently assume a parser when confidence is low.
+
+## 4.3. Database Connectivity
+
+**FR-016 — SQL Server**
+
+The application must connect to SQL Server using Microsoft.Data.SqlClient.
+
+**FR-017 — PostgreSQL**
+
+The application must connect to PostgreSQL using Npgsql.
+
+**FR-018 — Connection Configuration**
+
+Users must configure:
+
+- Host.
+- Port.
+- Database.
+- Authentication method.
+- Username.
+- Password.
+- SSL settings.
+- Connection timeout.
+- Optional schema.
+- Optional table/view.
+
+**FR-019 — Schema Discovery**
+
+The application must retrieve available schemas, tables, views, and columns using database metadata APIs.
+
+**FR-020 — Schema Mapping Wizard**
+
+Users must map database columns to unified log fields.
+
+Example:
+
+| Database field | Log Detective field |
+|---|---|
+| CreatedAt | Timestamp |
+| Severity | SeverityText |
+| Message | Body |
+| CorrelationId | CorrelationId |
+| TraceIdentifier | TraceId |
+| ExceptionDetails | Exception |
+
+The application may suggest mappings based on column names and types.
+
+Users must confirm the mapping before executing an analysis query.
+
+**FR-021 — Custom SQL Query**
+
+Advanced users must be able to define a custom read-only SQL query.
+
+The application must validate that the configured query is read-only to the extent possible.
+
+It must not execute data modification statements.
+
+Database permissions must remain the primary security boundary.
+
+**FR-022 — Database Pagination**
+
+Database results must be fetched incrementally.
+
+The application must support configurable pagination strategies.
+
+Preferred strategies:
+
+- Keyset pagination.
+- Timestamp plus unique identifier.
+- Database-native cursors where appropriate.
+
+Offset pagination should be used only when suitable.
+
+**FR-023 — Database Query Cancellation**
+
+Users must be able to cancel running queries.
+
+Cancellation must propagate to the underlying database command.
+
+**FR-024 — Query Limits**
+
+Users must be able to configure:
+
+- Maximum result count.
+- Query timeout.
+- Page size.
+- Time range.
+- Optional sampling limits.
+
+The application must not automatically execute an unrestricted full-table scan.
+
+**FR-025 — Read-Only Connection**
+
+Database access must be designed for read-only usage.
+
+The application must recommend read-only database accounts.
+
+## 4.4. Grafana Loki Integration
+
+**FR-026 — Loki Connection**
+
+Users must be able to connect to a Loki HTTP endpoint.
+
+Configuration:
+
+- Base URL.
+- Authentication method.
+- Basic authentication where applicable.
+- Bearer token.
+- Custom headers.
+- Tenant ID / `X-Scope-OrgID`.
+- TLS settings.
+- Timeout.
+
+**FR-027 — Label Discovery**
+
+The application must retrieve available Loki labels and label values.
+
+**FR-028 — LogQL Support**
+
+The application must support entering native LogQL queries.
+
+**FR-029 — Unified Query Translation**
+
+Common unified filters should be translated into LogQL where supported.
+
+**FR-030 — Range Queries**
+
+The connector must support time-range queries using Loki's range query API.
+
+**FR-031 — Live Tail**
+
+The connector must support Loki's WebSocket tail endpoint.
+
+**FR-032 — Query Statistics**
+
+Where returned by Loki, query execution statistics should be displayed.
+
+**FR-033 — Tail Limitations**
+
+Live tail must be clearly distinguished from historical range queries.
+
+The application must not claim that a tail session provides a complete historical record.
+
+## 4.5. Elasticsearch Integration
+
+**FR-034 — Elasticsearch Connection**
+
+Support Elasticsearch REST API connectivity.
+
+**FR-035 — Index Discovery**
+
+Users must be able to discover available indices and data streams.
+
+**FR-036 — Field Discovery**
+
+The application must retrieve field mappings and available fields.
+
+**FR-037 — Query Execution**
+
+Support:
+
+- Time filtering.
+- Full-text search.
+- Structured field filtering.
+- Sorting.
+- Aggregations where supported.
+- Native Query DSL input.
+
+**FR-038 — Deep Pagination**
+
+Use `search_after` for deep pagination.
+
+Use Point-in-Time (PIT) when consistent multi-page results are required and supported by the target cluster.
+
+PIT resources must be closed when the query session finishes.
+
+**FR-039 — Result Limits**
+
+Large result sets must be retrieved incrementally.
+
+Deep pagination must not depend on increasing the `from` offset indefinitely.
+
+## 4.6. Docker Integration
+
+**FR-040 — Docker Connection**
+
+Support local Docker Engine connectivity.
+
+Initial target:
+
+- Windows Docker Desktop.
+- Docker Engine exposed through a supported local endpoint.
+
+**FR-041 — Container Discovery**
+
+Users must be able to list containers and inspect:
+
+- Container ID.
+- Name.
+- Image.
+- Status.
+- Created time.
+- Labels.
+
+**FR-042 — Container Logs**
+
+Users must be able to retrieve:
+
+- Historical container logs.
+- Logs from a specified time.
+- Logs with timestamps.
+- Standard output.
+- Standard error.
+- Live log streams.
+
+**FR-043 — Container Selection**
+
+Users must be able to select multiple containers for investigation.
+
+**FR-044 — Docker Security**
+
+The application must never execute arbitrary container commands as part of ordinary log analysis.
+
+Docker socket access must be treated as a privileged capability.
+
+## 4.7. Windows Event Logs
+
+**FR-045 — Supported Channels**
+
+Initial channels:
+
+- Application.
+- System.
+- Security, subject to Windows permissions.
+- Custom event channels.
+
+**FR-046 — Event Filtering**
+
+Support:
+
+- Event level.
+- Event ID.
+- Provider.
+- Time range.
+- Channel.
+- Computer.
+- Keywords.
+
+**FR-047 — Event Details**
+
+The application must display:
+
+- Event ID.
+- Provider.
+- Channel.
+- Level.
+- Timestamp.
+- Computer.
+- Message.
+- Raw XML.
+
+**FR-048 — Remote Event Logs**
+
+Remote Windows Event Log access is not required for the first release.
+
+## 4.8. Unified Log Explorer
+
+**FR-049 — Unified Log Representation**
+
+Every supported connector must convert retrieved records into the internal normalized log representation.
+
+**FR-050 — Log Table**
+
+The main explorer must display:
+
+- Timestamp.
+- Severity.
+- Service.
+- Host.
+- Message.
+- Correlation ID.
+- Trace ID.
+- Source.
+
+**FR-051 — Dynamic Columns**
+
+Users must be able to show, hide, reorder, and resize columns.
+
+**FR-052 — Detail Panel**
+
+Selecting a log entry must display:
+
+- Normalized fields.
+- Original fields.
+- Raw record.
+- Exception.
+- Attributes.
+- Source metadata.
+
+**FR-053 — JSON Formatting**
+
+Structured JSON must be displayed in a readable, expandable tree.
+
+**FR-054 — Raw View**
+
+Users must always be able to inspect the original log record.
+
+**FR-055 — Virtualization**
+
+The log table must use UI virtualization.
+
+Only visible rows and a controlled buffer should be materialized as UI elements.
+
+## 4.9. Search and Filtering
+
+**FR-056 — Full-Text Search**
+
+Users must be able to search log messages and available text fields.
+
+**FR-057 — Regex Search**
+
+Support regular-expression searches for local data.
+
+Remote regex support depends on source capabilities.
+
+**FR-058 — Case Sensitivity**
+
+Users must be able to select case-sensitive or case-insensitive search.
+
+**FR-059 — Severity Filtering**
+
+Support:
+
+- Trace.
+- Debug.
+- Information.
+- Warning.
+- Error.
+- Critical.
+- Unknown.
+
+Original severity text must be preserved.
+
+**FR-060 — Time Filtering**
+
+Support:
+
+- Last 5 minutes.
+- Last 15 minutes.
+- Last hour.
+- Last 24 hours.
+- Last 7 days.
+- Custom time range.
+
+All timestamps must be internally normalized to UTC.
+
+The UI must display timestamps in the user's local timezone.
+
+**FR-061 — Field Filtering**
+
+Users must be able to filter by discovered fields and values.
+
+**FR-062 — Query History**
+
+The application must store recent queries locally.
+
+**FR-063 — Saved Queries**
+
+Users must be able to save, rename, categorize, and delete queries.
+
+**FR-064 — Search Cancellation**
+
+All searches must support cancellation.
+
+**FR-065 — Query Execution Mode**
+
+The UI must indicate:
+
+- Remote execution.
+- Local execution.
+- Hybrid execution.
+- Partially supported query.
+- Client-side post-filtering.
+
+## 4.10. Correlation Explorer
+
+**FR-066 — Correlation ID Search**
+
+Users must be able to search by Correlation ID.
+
+**FR-067 — Trace ID Search**
+
+Users must be able to search by Trace ID.
+
+**FR-068 — Span ID Search**
+
+Users must be able to search by Span ID.
+
+**FR-069 — Cross-Source Correlation**
+
+Users must be able to investigate matching identifiers across multiple sources.
+
+**FR-070 — Timeline**
+
+Matching events must be displayed in chronological order.
+
+**FR-071 — Correlation Confidence**
+
+The application must distinguish:
+
+- Exact identifier match.
+- Trace/span relationship.
+- Heuristic time-based relationship.
+
+Heuristic matches must never be presented as confirmed relationships.
+
+**FR-072 — Related Logs**
+
+Users must be able to navigate from an event to related events.
+
+## 4.11. Error Analysis
+
+**FR-073 — Error Grouping**
+
+The application must group similar exceptions and errors.
+
+**FR-074 — Error Fingerprinting**
+
+Fingerprint generation should use:
+
+- Exception type.
+- Normalized exception message.
+- Normalized stack trace.
+- Relevant error attributes.
+
+Variable values such as GUIDs, timestamps, and memory addresses should be normalized when appropriate.
+
+**FR-075 — Error Statistics**
+
+Display:
+
+- Occurrence count.
+- First occurrence.
+- Last occurrence.
+- Affected services.
+- Affected hosts.
+- Error trend.
+- Example records.
+
+**FR-076 — Error Details**
+
+Users must be able to inspect all records belonging to an error group.
+
+**FR-077 — Bookmarks**
+
+Users must be able to bookmark important error groups.
+
+**FR-078 — Ignore Rules**
+
+Users may define local ignore rules for known errors.
+
+Ignore rules must never delete or modify original records.
+
+## 4.12. Analytics
+
+**FR-079 — Log Volume**
+
+Display event count over time.
+
+**FR-080 — Severity Distribution**
+
+Display the distribution of log levels.
+
+**FR-081 — Top Exceptions**
+
+Display the most frequently occurring exception groups.
+
+**FR-082 — Top Services**
+
+Display services generating the highest number of events.
+
+**FR-083 — Error Trends**
+
+Display error frequency over time.
+
+**FR-084 — Analytics Accuracy**
+
+The application must indicate whether statistics represent:
+
+- Exact source aggregation.
+- Exact local indexed data.
+- A sampled result.
+- A partial result.
+
+## 4.13. Log Comparison
+
+**FR-085 — Source Comparison**
+
+Users must be able to compare two sources.
+
+**FR-086 — Error Comparison**
+
+Identify error groups that exist in one source but not the other.
+
+**FR-087 — Volume Comparison**
+
+Compare event counts and severity distributions.
+
+**FR-088 — Comparison Constraints**
+
+Comparison must account for different timezones, schemas, filters, and source coverage.
+
+## 4.14. Export
+
+**FR-089 — Supported Export Formats**
+
+- CSV.
+- JSON.
+- JSONL.
+- TXT.
+- HTML investigation report.
+
+**FR-090 — Export Filtering**
+
+Users must be able to export:
+
+- All query results.
+- Selected records.
+- A specific error group.
+- Correlation results.
+- A filtered time range.
+
+**FR-091 — Large Exports**
+
+Exports must be streamed to disk rather than assembled entirely in memory.
+
+**FR-092 — Sensitive Data Warning**
+
+The application should warn users before exporting records containing potentially sensitive information.
+
+## 4.15. Optional AI
+
+**FR-093 — AI Disabled by Default**
+
+AI functionality must be optional and disabled by default.
+
+**FR-094 — AI Provider Architecture**
+
+The AI module must be provider-independent.
+
+Potential providers:
+
+- Local model provider.
+- User-configured remote AI API.
+
+**FR-095 — AI Capabilities**
+
+Potential features:
+
+- Explain an exception.
+- Summarize an incident.
+- Identify recurring patterns.
+- Suggest possible investigation steps.
+- Explain a stack trace.
+- Generate a natural-language summary of selected logs.
+
+**FR-096 — Privacy Confirmation**
+
+Before sending log content to an external AI provider, the application must explicitly show what data will be transmitted and request user confirmation.
+
+**FR-097 — AI Limitations**
+
+AI output must be presented as suggestions, not verified facts.
+
+AI must not execute SQL, modify source systems, or automatically remediate production systems.
+
+# 5. Non-Functional Requirements
+
+## 5.1. Performance
+
+| ID | Requirement |
+|---|---|
+| NFR-001 | Large files must be processed incrementally. |
+| NFR-002 | UI must remain responsive during background processing. |
+| NFR-003 | Search operations must support cancellation. |
+| NFR-004 | Log table must use virtualization. |
+| NFR-005 | Memory usage must be bounded. |
+| NFR-006 | Multiple source queries must be independently cancellable. |
+| NFR-007 | A failing source must not stop other source queries. |
+| NFR-008 | Parsing and indexing must use bounded queues. |
+
+Initial performance targets, subject to hardware-specific benchmarking:
+
+- Application startup: under 5 seconds on a typical development workstation.
+- Initial UI response: under 2 seconds after opening a workspace.
+- Local text search: first results should appear progressively, not after scanning the entire file.
+- UI scrolling: smooth with large result sets.
+- No full-file materialization for multi-GB files.
+- No unbounded in-memory result collection.
+- Memory use must be measured under sustained large-file tests.
+
+These are engineering targets, not guaranteed throughput claims.
+
+## 5.2. Reliability
+
+- Source connection failures must be isolated.
+- Transient network failures must be reported.
+- Retry must use bounded exponential backoff where appropriate.
+- Cancellation must release resources.
+- Interrupted local indexing must be recoverable.
+- Workspace corruption must not silently destroy user data.
+- SQLite writes must be transactional.
+- Logs must not be silently discarded during processing.
+
+## 5.3. Security
+
+- Credentials must not be stored in plaintext configuration files.
+- Windows Credential Manager or DPAPI must protect secrets.
+- External connections must validate TLS certificates by default.
+- Users must be able to configure trusted certificates when necessary.
+- Database queries must be parameterized.
+- Database connections must be read-only wherever possible.
+- Docker access must be treated as privileged.
+- Sensitive values must be masked in diagnostic logs.
+- Local data must not be transmitted externally without user consent.
+- AI requests must require explicit user approval.
+- Workspace exports must exclude secrets.
+
+## 5.4. Maintainability
+
+- Clear separation of responsibilities.
+- No business logic in WPF code-behind.
+- No database-specific logic in the domain layer.
+- No connector-specific logic in the analysis engine.
+- No unnecessary abstraction layers.
+- Interfaces should represent real architectural boundaries.
+- Dependencies should point inward.
+- Tests should cover parsing, query translation, normalization, and correlation.
+
+## 5.5. Compatibility
+
+- Windows 10 and Windows 11 x64 are initial targets.
+- Windows-specific functionality must be isolated.
+- The application should support self-contained deployment.
+- Future migration to another UI framework should not require rewriting the domain and application layers.
+
+# PART II — TECHNICAL ARCHITECTURE DOCUMENT
+
+# 6. Technology Stack
+
+## 6.1. Core Stack
+
+| Area | Technology | Reason |
+|---|---|---|
+| Language | C# | Strong typing and mature ecosystem |
+| Runtime | .NET 10 LTS | Long-term support |
+| UI | WPF | Native Windows desktop |
+| UI architecture | MVVM | Separation of UI and application logic |
+| Dependency Injection | Microsoft.Extensions.DependencyInjection | Standard DI |
+| Configuration | Microsoft.Extensions.Configuration | Consistent configuration |
+| Logging | Serilog | Structured diagnostics |
+| Database access | Dapper | Lightweight SQL access |
+| SQL Server | Microsoft.Data.SqlClient | Native SQL Server support |
+| PostgreSQL | Npgsql | PostgreSQL driver |
+| Local storage | SQLite | Workspace and indexing |
+| JSON | System.Text.Json | Native serialization |
+| HTTP | HttpClientFactory | HTTP connection lifecycle |
+| Testing | xUnit | Unit and integration tests |
+| Assertions | FluentAssertions or standard xUnit assertions | Readable tests |
+| Mocking | NSubstitute | Isolated component tests |
+| Packaging | Self-contained installer / MSIX | Desktop distribution |
+
+The application should use stable package versions compatible with .NET 10.
+
+## 6.2. Important Design Decisions
+
+### Why not Go?
+
+Go is excellent for high-performance log agents, ingestion services, and CLI tools.
+
+However, this product is primarily a Windows desktop application. WPF provides a mature native UI framework, Windows integration, and a strong development ecosystem.
+
+C# also aligns with the existing backend and database experience available for the project.
+
+### Why not ASP.NET Core?
+
+A local web server is unnecessary for the first release.
+
+The application does not need:
+
+- Browser-based UI.
+- Public HTTP endpoints.
+- Cloud-hosted backend.
+- Remote user management.
+
+A desktop application can communicate directly with source APIs and databases.
+
+### Why SQLite?
+
+SQLite is used for local metadata, saved workspaces, and optional local indexing.
+
+It is not the primary storage engine for every log source.
+
+The application must not import every external log into SQLite by default.
+
+# 7. High-Level Architecture
+
+```mermaid
+flowchart TB
+    subgraph Sources["External Log Sources"]
+        FILES["Files"]
+        SQL["SQL Server / PostgreSQL"]
+        LOKI["Grafana Loki"]
+        ES["Elasticsearch"]
+        DOCKER["Docker"]
+        EVENT["Windows Event Logs"]
+    end
+
+    subgraph Connectors["Connector Layer"]
+        FC["File Connector"]
+        SC["SQL Connectors"]
+        LC["Loki Connector"]
+        EC["Elasticsearch Connector"]
+        DC["Docker Connector"]
+        WC["Windows Event Log Connector"]
+    end
+
+    subgraph Core["Application Core"]
+        ORCH["Query Orchestrator"]
+        NORM["Normalization Engine"]
+        QUERY["Unified Query Engine"]
+        CORR["Correlation Engine"]
+        ERR["Error Analysis Engine"]
+        ANALYTICS["Analytics Engine"]
+        EXPORT["Export Engine"]
+    end
+
+    subgraph Storage["Local Storage"]
+        SQLITE["SQLite Workspace DB"]
+        INDEX["Optional Local Index"]
+        CACHE["Bounded Cache"]
+    end
+
+    UI["WPF Desktop UI"]
+
+    FILES --> FC
+    SQL --> SC
+    LOKI --> LC
+    ES --> EC
+    DOCKER --> DC
+    EVENT --> WC
+
+    FC --> ORCH
+    SC --> ORCH
+    LC --> ORCH
+    EC --> ORCH
+    DC --> ORCH
+    WC --> ORCH
+
+    ORCH --> NORM
+    NORM --> QUERY
+    QUERY --> CORR
+    QUERY --> ERR
+    QUERY --> ANALYTICS
+    QUERY --> EXPORT
+
+    ORCH --> CACHE
+    NORM --> INDEX
+    SQLITE <--> UI
+    INDEX --> QUERY
+    CACHE --> UI
+
+    CORR --> UI
+    ERR --> UI
+    ANALYTICS --> UI
+    EXPORT --> UI
+    QUERY --> UI
+```
+
+# 8. Architectural Style
+
+The project must follow a **Modular Monolith** architecture.
+
+It is a single desktop executable with clearly separated modules.
+
+Microservices are not required.
+
+The application should use:
+
+- Clean dependency direction.
+- Explicit module boundaries.
+- Dependency injection.
+- Connector interfaces.
+- Application services.
+- Domain models.
+- Infrastructure implementations.
+
+Avoid:
+
+- Generic repositories without a real need.
+- CQRS frameworks.
+- MediatR for every operation.
+- Excessive interfaces for simple classes.
+- Reflection-based connector discovery unless required.
+- A giant switch statement for provider-specific behavior.
+- Static global service locators.
+- Business logic inside ViewModels.
+
+# 9. Proposed Solution Structure
+
+```text
+LogDetective/
+│
+├── src/
+│   │
+│   ├── LogDetective.Domain/
+│   │   ├── Logs/
+│   │   ├── Sources/
+│   │   ├── Queries/
+│   │   ├── Correlation/
+│   │   ├── Errors/
+│   │   ├── Analysis/
+│   │   └── Workspaces/
+│   │
+│   ├── LogDetective.Application/
+│   │   ├── Abstractions/
+│   │   ├── Sources/
+│   │   ├── Queries/
+│   │   ├── Search/
+│   │   ├── Correlation/
+│   │   ├── ErrorAnalysis/
+│   │   ├── Analytics/
+│   │   ├── Export/
+│   │   ├── Workspaces/
+│   │   └── Common/
+│   │
+│   ├── LogDetective.Infrastructure/
+│   │   ├── Files/
+│   │   │   ├── Reading/
+│   │   │   ├── Parsing/
+│   │   │   ├── Tail/
+│   │   │   └── Indexing/
+│   │   │
+│   │   ├── Databases/
+│   │   │   ├── SqlServer/
+│   │   │   ├── PostgreSql/
+│   │   │   ├── Mapping/
+│   │   │   └── QueryExecution/
+│   │   │
+│   │   ├── Loki/
+│   │   ├── Elasticsearch/
+│   │   ├── Docker/
+│   │   ├── WindowsEventLog/
+│   │   ├── Storage/
+│   │   ├── Security/
+│   │   └── DependencyInjection/
+│   │
+│   ├── LogDetective.Desktop/
+│   │   ├── Views/
+│   │   ├── ViewModels/
+│   │   ├── Controls/
+│   │   ├── Converters/
+│   │   ├── Resources/
+│   │   ├── Themes/
+│   │   ├── Navigation/
+│   │   └── DependencyInjection/
+│   │
+│   └── LogDetective.AI/
+│       ├── Abstractions/
+│       ├── Providers/
+│       ├── Analysis/
+│       └── Privacy/
+│
+├── tests/
+│   ├── LogDetective.Domain.Tests/
+│   ├── LogDetective.Application.Tests/
+│   ├── LogDetective.Infrastructure.Tests/
+│   ├── LogDetective.Connector.Tests/
+│   ├── LogDetective.Performance.Tests/
+│   └── LogDetective.Integration.Tests/
+│
+├── docs/
+│   ├── architecture/
+│   ├── decisions/
+│   └── user-guide/
+│
+└── LogDetective.sln
+```
+
+The AI module must be optional and must not become a mandatory dependency of the application core.
+
+# 10. Core Domain Model
+
+## 10.1. Log Entry
+
+The internal log model should be based on the OpenTelemetry Logs Data Model.
+
+Proposed structure:
+
+```csharp
+public sealed record LogEntry
+{
+    public required string RecordId { get; init; }
+
+    public DateTimeOffset? Timestamp { get; init; }
+
+    public DateTimeOffset? ObservedTimestamp { get; init; }
+
+    public int? SeverityNumber { get; init; }
+
+    public string? SeverityText { get; init; }
+
+    public required string Body { get; init; }
+
+    public string? TraceId { get; init; }
+
+    public string? SpanId { get; init; }
+
+    public string? CorrelationId { get; init; }
+
+    public string? ExceptionType { get; init; }
+
+    public string? ExceptionMessage { get; init; }
+
+    public string? StackTrace { get; init; }
+
+    public string? ServiceName { get; init; }
+
+    public string? Environment { get; init; }
+
+    public string? HostName { get; init; }
+
+    public required string SourceId { get; init; }
+
+    public IReadOnlyDictionary<string, object?> Resource
+        { get; init; } = new Dictionary<string, object?>();
+
+    public IReadOnlyDictionary<string, object?> Attributes
+        { get; init; } = new Dictionary<string, object?>();
+
+    public string? RawRecord { get; init; }
+
+    public string? OriginalRecordId { get; init; }
+}
+```
+
+Implementation requirements:
+
+- Preserve the original severity.
+- Preserve original timestamps and timezone information where available.
+- Do not invent a timestamp when the source does not contain one.
+- Distinguish event time from observed time.
+- Preserve unknown fields.
+- Avoid forcing every record into an identical structure.
+- Support structured values in attributes.
+- Keep raw data available for inspection.
+
+`RecordId` must be stable within the relevant source/session where possible. It must not be assumed to be globally unique.
+
+## 10.2. Log Source
+
+```csharp
+public sealed record LogSource
+{
+    public required string Id { get; init; }
+
+    public required string Name { get; init; }
+
+    public required string ProviderId { get; init; }
+
+    public required LogSourceType Type { get; init; }
+
+    public required LogSourceConfiguration Configuration
+        { get; init; }
+
+    public DateTimeOffset CreatedAt { get; init; }
+
+    public bool IsEnabled { get; init; }
+}
+```
+
+Credentials must not be stored directly inside the persisted configuration.
+
+Use a secure credential reference.
+
+## 10.3. Log Query
+
+```csharp
+public sealed record LogQuery
+{
+    public DateTimeOffset? From { get; init; }
+
+    public DateTimeOffset? To { get; init; }
+
+    public IReadOnlyCollection<LogFilter> Filters
+        { get; init; } = [];
+
+    public IReadOnlyCollection<LogSort> Sorting
+        { get; init; } = [];
+
+    public string? SearchText { get; init; }
+
+    public int PageSize { get; init; } = 500;
+
+    public string? Cursor { get; init; }
+
+    public bool CaseSensitive { get; init; }
+}
+```
+
+A production implementation must also include:
+
+- Query execution mode.
+- Source scope.
+- Advanced query expression.
+- Regex configuration.
+- Maximum result count.
+- Timeout.
+- Query consistency requirements.
+- Client-side post-filtering requirements.
+
+The query model must be immutable during execution.
+
+# 11. Connector Architecture
+
+## 11.1. Connector Contract
+
+Every connector must implement a common contract.
+
+```csharp
+public interface ILogSourceConnector
+{
+    string ProviderId { get; }
+
+    LogSourceCapabilities Capabilities { get; }
+
+    Task<ConnectionTestResult> TestConnectionAsync(
+        LogSourceConfiguration configuration,
+        CancellationToken cancellationToken);
+
+    Task<LogSourceMetadata> GetMetadataAsync(
+        LogSourceConfiguration configuration,
+        CancellationToken cancellationToken);
+
+    IAsyncEnumerable<LogEntry> QueryAsync(
+        LogSourceConfiguration configuration,
+        LogQuery query,
+        CancellationToken cancellationToken);
+}
+```
+
+This is the conceptual baseline.
+
+The final contract should also explicitly model:
+
+- Connection lifecycle.
+- Pagination continuation.
+- Live tail lifecycle.
+- Query diagnostics.
+- Partial results.
+- Source-specific exceptions.
+- Resource disposal.
+
+## 11.2. Connector Capabilities
+
+```csharp
+public sealed record LogSourceCapabilities
+{
+    public bool SupportsLiveTail { get; init; }
+
+    public bool SupportsPagination { get; init; }
+
+    public bool SupportsServerSideFiltering { get; init; }
+
+    public bool SupportsFullTextSearch { get; init; }
+
+    public bool SupportsRegex { get; init; }
+
+    public bool SupportsAggregations { get; init; }
+
+    public bool SupportsFieldDiscovery { get; init; }
+
+    public bool SupportsTimeFiltering { get; init; }
+
+    public bool SupportsStableOrdering { get; init; }
+}
+```
+
+Capabilities should be more expressive in the final implementation.
+
+For example, regex support may exist locally but not remotely.
+
+The application must not assume that a capability is available just because a connector supports the corresponding interface.
+
+## 11.3. Connector Registration
+
+Connectors should be registered through dependency injection.
+
+Each connector should have a unique provider identifier.
+
+Adding a connector should require:
+
+1. Connector implementation.
+2. Configuration model.
+3. Metadata discovery.
+4. Normalization mapping.
+5. Capability definition.
+6. Tests.
+7. UI configuration support.
+
+It should not require changing the core query or correlation engine.
+
+# 12. Query Architecture
+
+## 12.1. Unified Query Model
+
+The user should be able to express common filters without learning every source-specific language.
+
+Example:
+
+```text
+Level = Error
+AND CorrelationId = "abc-123"
+AND Timestamp >= 2026-12-04T10:00:00Z
+AND Message CONTAINS "Payment"
+```
+
+The application translates supported filters into the native source query language.
+
+## 12.2. Query Execution Pipeline
+
+```mermaid
+flowchart TD
+    A["User Query"] --> B["Query Validation"]
+    B --> C["Source Capability Check"]
+    C --> D["Query Planning"]
+    D --> E["Native Query Translation"]
+    E --> F["Source Query Execution"]
+    F --> G["Incremental Result Retrieval"]
+    G --> H["Normalization"]
+    H --> I["Optional Local Post-Filtering"]
+    I --> J["UI Result Stream"]
+```
+
+## 12.3. Query Translation
+
+Each connector should implement its own translation strategy.
+
+Examples:
+
+- Loki → LogQL.
+- Elasticsearch → Query DSL.
+- SQL Server → Parameterized SQL.
+- PostgreSQL → Parameterized SQL.
+- File connector → Local streaming filters.
+- Docker → Container log parameters.
+- Windows Event Logs → Event query filters.
+
+Do not create a universal query string and attempt to execute it directly against every provider.
+
+## 12.4. Query Capability Handling
+
+Three execution outcomes must be supported:
+
+**Fully supported**
+
+All requested filters are executed by the source.
+
+**Partially supported**
+
+Some filters execute remotely and remaining filters execute locally.
+
+**Unsupported**
+
+The query cannot be executed correctly.
+
+For partially supported queries, the UI must show:
+
+- Which filters execute remotely.
+- Which filters execute locally.
+- Potential performance implications.
+- Whether results are complete.
+
+The application must never silently remove an unsupported filter.
+
+## 12.5. Native Query Mode
+
+Advanced users should have access to native query languages.
+
+Examples:
+
+- LogQL.
+- Elasticsearch Query DSL.
+- SQL.
+
+Native queries must remain source-specific.
+
+The application must not pretend that a native query is portable across providers.
+
+# 13. Direct Query and Local Analysis
+
+These two modes are central to the product.
+
+## 13.1. Direct Query Mode
+
+The application queries the original source.
+
+Advantages:
+
+- No full data import.
+- Existing source indexes can be used.
+- Less local storage required.
+- Suitable for large production environments.
+
+Disadvantages:
+
+- Depends on source availability.
+- Depends on remote query performance.
+- Query capabilities differ between providers.
+
+Examples:
+
+- Search SQL Server logs directly.
+- Search Loki using LogQL.
+- Search Elasticsearch using its REST API.
+- Retrieve Docker container logs.
+
+## 13.2. Local Analysis Mode
+
+The application processes local files or selected data.
+
+Pipeline:
+
+```text
+Input
+  ↓
+Streaming Reader
+  ↓
+Parser
+  ↓
+Normalizer
+  ↓
+Optional Indexer
+  ↓
+Local Query Engine
+  ↓
+Analysis
+```
+
+Advantages:
+
+- Works offline.
+- Repeatable analysis.
+- Local search index.
+- No remote source dependency after import.
+
+Disadvantages:
+
+- Requires local disk space.
+- Initial indexing takes time.
+- Data can become stale if the source changes.
+
+## 13.3. Hybrid Mode
+
+Hybrid mode combines multiple sources.
+
+Example:
+
+- Retrieve errors from Loki.
+- Retrieve application events from SQL Server.
+- Retrieve local application logs.
+- Normalize all records.
+- Correlate matching Trace IDs.
+- Display one combined timeline.
+
+Hybrid mode must use bounded buffering and incremental merging.
+
+It must not download every source completely before displaying the first result.
+
+# 14. Local Indexing Architecture
+
+## 14.1. Storage Responsibilities
+
+SQLite should store:
+
+- Workspaces.
+- Source metadata.
+- Saved queries.
+- Saved filters.
+- Bookmarks.
+- Investigation notes.
+- Index metadata.
+- Optional local log indexes.
+
+SQLite must not automatically become the permanent storage destination for every external source.
+
+## 14.2. Indexing Strategy
+
+For large local files:
+
+1. Read sequentially.
+2. Parse incrementally.
+3. Normalize records.
+4. Persist selected searchable fields.
+5. Store file offsets or record references.
+6. Maintain source fingerprint.
+7. Support incremental updates where safe.
+
+## 14.3. Full-Text Search
+
+SQLite FTS5 can be evaluated for local text search.
+
+The index should contain only the fields needed for efficient search.
+
+Do not duplicate large raw exception payloads unnecessarily.
+
+## 14.4. Index Recovery
+
+The application must detect:
+
+- Missing source files.
+- Changed files.
+- Truncated files.
+- Replaced files.
+- Invalid index metadata.
+
+It must provide a rebuild or recovery option.
+
+## 14.5. Index Configuration
+
+Users should be able to configure:
+
+- Index directory.
+- Maximum index size.
+- Cache size.
+- Index retention.
+- Automatic indexing.
+- Manual indexing.
+
+# 15. File Parsing Architecture
+
+The file parser must be independent of the UI.
+
+## 15.1. Parsing Pipeline
+
+```text
+File
+ ↓
+Encoding Detection
+ ↓
+Line Reader
+ ↓
+Format Detection
+ ↓
+Parser Selection
+ ↓
+Multiline Aggregation
+ ↓
+Log Normalization
+ ↓
+Result Stream
+```
+
+## 15.2. Parser Types
+
+Initial parsers:
+
+- Plain text parser.
+- JSON parser.
+- JSON Lines parser.
+- CSV parser.
+- XML parser.
+- Common .NET log format parser.
+- Generic timestamp/severity parser.
+
+## 15.3. Custom Parser Rules
+
+Future support should allow users to configure:
+
+- Timestamp pattern.
+- Severity extraction.
+- Message pattern.
+- Correlation ID pattern.
+- Trace ID pattern.
+- Multiline boundary.
+- Field extraction.
+
+Custom parsing should use a safe, validated configuration format.
+
+## 15.4. Parser Error Handling
+
+A malformed line must not stop the entire file.
+
+The parser should produce a parse diagnostic and preserve the raw record.
+
+Users should be able to inspect malformed records separately.
+
+# 16. Correlation Engine
+
+## 16.1. Matching Priority
+
+Correlation should use the following priority:
+
+1. Exact Trace ID.
+2. Exact Correlation ID.
+3. Exact Span ID or parent-span relationship when available.
+4. Explicit configured identifier mapping.
+5. Heuristic matching based on time and service metadata.
+
+Heuristic relationships must be clearly marked.
+
+## 16.2. Cross-Source Correlation
+
+The engine must normalize identifiers before comparing them.
+
+It must not assume that all sources use identical field names.
+
+Examples:
+
+- `CorrelationId`
+- `correlation_id`
+- `RequestId`
+- `X-Correlation-ID`
+- `TraceIdentifier`
+- `trace_id`
+
+Users must be able to define custom field mappings.
+
+## 16.3. Timeline
+
+Timeline sorting must use normalized timestamps.
+
+Records without timestamps must be clearly marked as undated.
+
+The engine must not invent timestamps to force ordering.
+
+# 17. Error Fingerprinting Engine
+
+## 17.1. Fingerprint Generation
+
+The engine should calculate a normalized fingerprint from:
+
+- Exception type.
+- Exception message.
+- Stack trace.
+- Relevant structured attributes.
+
+## 17.2. Normalization
+
+Potential variable values to normalize:
+
+- GUIDs.
+- Timestamps.
+- Numeric identifiers.
+- Memory addresses.
+- Request IDs.
+- File line numbers, depending on grouping strategy.
+
+Normalization must be configurable because some values are important for identifying genuinely different errors.
+
+## 17.3. Error Group
+
+Each group should contain:
+
+- Fingerprint.
+- Display name.
+- Count.
+- First seen.
+- Last seen.
+- Affected services.
+- Example records.
+- Related correlation IDs.
+- Trend information.
+
+## 17.4. Deterministic Behaviour
+
+The default fingerprinting engine must be deterministic.
+
+AI may assist in explaining or summarizing a group, but it must not determine whether two records are identical.
+
+# 18. Application UI Architecture
+
+## 18.1. Main Layout
+
+The application should use a professional desktop layout.
+
+```text
++----------------------------------------------------------+
+| LOG DETECTIVE                         Workspace | Settings|
++----------------------------------------------------------+
+| File | Sources | Search | Analysis | Help                 |
++------------------+---------------------------------------+
+|                  |                                       |
+| Workspace        |             Main Content              |
+|                  |                                       |
+| Sources          |  Log Explorer                         |
+|                  |                                       |
+| Saved Queries    |  Search / Filters                     |
+|                  |                                       |
+| Bookmarks        |  Results Table                        |
+|                  |                                       |
+| Recent           |                                       |
+|                  +---------------------------------------+
+|                  | Details / Raw / JSON / Exception      |
++------------------+---------------------------------------+
+| Status | Source connection | Query duration | Results    |
++----------------------------------------------------------+
+```
+
+## 18.2. Main Screens
+
+### Screen 1 — Home
+
+- Recent workspaces.
+- Recent sources.
+- Open file.
+- Create workspace.
+- Connection shortcuts.
+
+### Screen 2 — Source Manager
+
+- Add source.
+- Configure source.
+- Test connection.
+- View capabilities.
+- Connection status.
+
+### Screen 3 — Log Explorer
+
+- Search bar.
+- Query editor.
+- Filter panel.
+- Result grid.
+- Details panel.
+- Raw record viewer.
+
+### Screen 4 — Correlation Explorer
+
+- Identifier input.
+- Source selection.
+- Timeline.
+- Related logs.
+- Service grouping.
+
+### Screen 5 — Error Analysis
+
+- Error groups.
+- Frequency.
+- First/last occurrence.
+- Stack traces.
+- Affected services.
+
+### Screen 6 — Analytics
+
+- Log volume.
+- Severity distribution.
+- Error trend.
+- Service distribution.
+
+### Screen 7 — Comparison
+
+- Source A.
+- Source B.
+- Difference view.
+- Error comparison.
+- Volume comparison.
+
+### Screen 8 — Settings
+
+- General.
+- Appearance.
+- Storage.
+- Performance.
+- Privacy.
+- AI.
+- Diagnostics.
+
+## 18.3. UI Requirements
+
+- Dark and light themes.
+- Resizable panels.
+- Keyboard shortcuts.
+- Column customization.
+- Search highlighting.
+- Copy selected values.
+- Context menus.
+- Virtualized data grids.
+- Responsive layout.
+- Clear loading and error states.
+
+The UI should prioritize investigation speed over decorative dashboard elements.
+
+# 19. Background Processing and Concurrency
+
+## 19.1. Execution Model
+
+All potentially expensive operations must run outside the WPF UI thread.
+
+Examples:
+
+- File reading.
+- Parsing.
+- Database queries.
+- HTTP requests.
+- Docker log retrieval.
+- Event Log reading.
+- Indexing.
+- Error grouping.
+- Export.
+
+## 19.2. Bounded Pipelines
+
+Use bounded channels or equivalent backpressure mechanisms.
+
+Example:
+
+```text
+Reader
+  ↓
+Bounded Channel
+  ↓
+Parser Workers
+  ↓
+Normalizer
+  ↓
+Bounded Result Channel
+  ↓
+UI Consumer
+```
+
+The producer must slow down when consumers cannot keep up.
+
+## 19.3. Cancellation
+
+Every long-running operation must accept a CancellationToken.
+
+Cancellation must propagate through:
+
+- Query orchestration.
+- HTTP requests.
+- Database commands.
+- File reading.
+- Parsing.
+- Export.
+- Indexing.
+
+## 19.4. Source Isolation
+
+One failing connector must not cancel unrelated source queries unless the user explicitly cancels the entire investigation.
+
+## 19.5. Concurrency Limits
+
+Parallel source queries must be limited.
+
+The application should expose configurable limits for:
+
+- Concurrent source connections.
+- Concurrent queries.
+- Parser workers.
+- Indexing workers.
+- UI result batches.
+
+# 20. Error Handling and Diagnostics
+
+## 20.1. Error Categories
+
+Errors should be classified:
+
+- Connection error.
+- Authentication error.
+- Authorization error.
+- Timeout.
+- Query syntax error.
+- Unsupported query.
+- Parsing error.
+- Data conversion error.
+- Rate limit.
+- Source unavailable.
+- Local storage error.
+- Cancellation.
+
+## 20.2. User-Friendly Errors
+
+The application should display:
+
+- What operation failed.
+- Which source failed.
+- Whether any results were already received.
+- Whether retry is possible.
+- Suggested next action.
+
+## 20.3. Internal Diagnostics
+
+Serilog should be used for application diagnostics.
+
+Diagnostics must not accidentally contain:
+
+- Passwords.
+- API tokens.
+- Full connection strings.
+- Sensitive log payloads.
+- Personal information.
+
+A user must be able to export diagnostic information without exporting raw investigation data by default.
+
+# 21. Security Architecture
+
+## 21.1. Credential Storage
+
+Credentials should be stored through Windows Credential Manager or protected using Windows DPAPI.
+
+Workspace configuration should contain credential references rather than raw secrets.
+
+## 21.2. Network Security
+
+- HTTPS by default.
+- TLS certificate validation.
+- Configurable proxy support where required.
+- Configurable authentication headers.
+- No automatic disabling of certificate validation.
+- No automatic trust of arbitrary certificates.
+
+## 21.3. Database Security
+
+- Parameterized queries.
+- Read-only database accounts.
+- Query timeouts.
+- Connection limits.
+- No automatic schema modification.
+- No automatic data modification.
+
+Custom SQL must be handled defensively. SQL text inspection is not a substitute for read-only database permissions.
+
+## 21.4. Docker Security
+
+Docker Engine access may provide powerful control over the host.
+
+The application must:
+
+- Use Docker APIs only for required operations.
+- Never expose Docker credentials in logs.
+- Never execute container commands for ordinary log inspection.
+- Warn users about privileged Docker endpoint access.
+
+## 21.5. Privacy
+
+Default policy:
+
+- No telemetry upload.
+- No automatic cloud synchronization.
+- No automatic AI processing.
+- No log payload transmission to external services.
+- No mandatory registration.
+
+# 22. Optional AI Architecture
+
+AI must be implemented as an isolated optional module.
+
+## 22.1. Architecture
+
+```text
+Log Detective Core
+       |
+       v
+AI Analysis Interface
+       |
+       +--------------------+
+       |                    |
+       v                    v
+Local AI Provider     Remote AI Provider
+```
+
+## 22.2. AI Use Cases
+
+- Explain an exception.
+- Summarize selected records.
+- Generate an incident summary.
+- Suggest possible root causes.
+- Explain a stack trace.
+- Identify common patterns.
+
+## 22.3. Privacy Workflow
+
+Before any external AI request:
+
+1. User selects records.
+2. Application previews the data.
+3. Sensitive fields can be masked.
+4. User selects the provider.
+5. User explicitly confirms transmission.
+6. Application sends only selected data.
+7. Response is displayed with an AI-generated label.
+
+AI must never receive all logs automatically.
+
+# 23. Testing Strategy
+
+## 23.1. Unit Tests
+
+Test:
+
+- Log normalization.
+- Severity mapping.
+- Timestamp parsing.
+- Multiline parsing.
+- Query validation.
+- Query translation.
+- Error fingerprinting.
+- Correlation matching.
+- Field mapping.
+- Export serialization.
+
+## 23.2. Connector Tests
+
+Each connector must have:
+
+- Connection tests.
+- Authentication tests.
+- Metadata discovery tests.
+- Query tests.
+- Pagination tests.
+- Cancellation tests.
+- Timeout tests.
+- Error mapping tests.
+
+## 23.3. Integration Tests
+
+Use isolated test environments for:
+
+- SQL Server.
+- PostgreSQL.
+- Loki.
+- Elasticsearch.
+- Docker.
+
+Windows Event Log tests should use controlled test channels or fixtures.
+
+## 23.4. Performance Tests
+
+Test at minimum:
+
+- 100 MB text file.
+- 1 GB text file.
+- Multi-GB file.
+- Large JSONL file.
+- Multiline exception file.
+- High-volume result stream.
+- Multiple simultaneous sources.
+- Large result exports.
+
+Measure:
+
+- Peak RAM.
+- CPU utilization.
+- Time to first result.
+- Total processing time.
+- Disk usage.
+- UI responsiveness.
+- Cancellation latency.
+
+## 23.5. Test Data
+
+Maintain representative test datasets:
+
+- .NET application logs.
+- Java application logs.
+- Structured JSON logs.
+- Unstructured logs.
+- Multiline exceptions.
+- Correlation ID examples.
+- Mixed timestamp formats.
+- Malformed records.
+- Duplicate records.
+
+Do not rely exclusively on synthetic happy-path data.
+
+# 24. Delivery and Packaging
+
+## 24.1. Distribution
+
+The application should be distributable as a Windows installer.
+
+Preferred options:
+
+- Self-contained deployment.
+- MSIX package.
+- Conventional Windows installer.
+
+The user should not need to install a separate .NET runtime if the self-contained distribution is selected.
+
+## 24.2. Updates
+
+The first version can use manual updates.
+
+Automatic update functionality may be introduced later.
+
+Updates must not overwrite user workspace data.
+
+## 24.3. Configuration Locations
+
+Separate application configuration from user data.
+
+Suggested locations:
+
+- Application binaries: installation directory.
+- Workspace metadata: user application data.
+- Local indexes: configurable data directory.
+- Diagnostic logs: user application data.
+- Credentials: Windows Credential Manager / DPAPI.
+
+# 25. Development Roadmap
+
+## Phase 0 — Foundation
+
+Deliverables:
+
+- Solution structure.
+- WPF application shell.
+- Dependency injection.
+- Logging.
+- SQLite initialization.
+- Workspace persistence.
+- Navigation.
+- Theme support.
+- Basic testing infrastructure.
+
+Acceptance criteria:
+
+- Application starts.
+- Workspace can be created and reopened.
+- Settings persist.
+- UI remains responsive.
+
+## Phase 1 — File Analysis MVP
+
+Deliverables:
+
+- TXT / LOG parser.
+- JSON / JSONL parser.
+- CSV parser.
+- Multiline support.
+- Streaming reader.
+- Normalized log model.
+- Search and filters.
+- Virtualized grid.
+- Detail and raw views.
+- Correlation ID search.
+- Basic error grouping.
+- CSV / JSON export.
+
+Acceptance criteria:
+
+- Large files are not loaded fully into memory.
+- Search results appear incrementally.
+- Cancellation works.
+- Malformed records do not terminate processing.
+- UI remains responsive.
+
+## Phase 2 — Database Sources
+
+Deliverables:
+
+- SQL Server connector.
+- PostgreSQL connector.
+- Schema discovery.
+- Mapping wizard.
+- Custom read-only query.
+- Pagination.
+- Query cancellation.
+- Connection management.
+
+Acceptance criteria:
+
+- Users can connect to both databases.
+- They can map different schemas to the unified model.
+- Queries execute incrementally.
+- Credentials are protected.
+
+## Phase 3 — Observability Sources
+
+Deliverables:
+
+- Loki connector.
+- Elasticsearch connector.
+- Metadata discovery.
+- Native query support.
+- Unified query translation.
+- Live tail.
+- Deep pagination.
+- Query diagnostics.
+
+Acceptance criteria:
+
+- Loki and Elasticsearch results appear in the same explorer.
+- Pagination works without loading all results.
+- Source-specific query limitations are visible.
+- Connection failures are isolated.
+
+## Phase 4 — Infrastructure Sources
+
+Deliverables:
+
+- Docker connector.
+- Windows Event Log connector.
+- Container selection.
+- Event filtering.
+- Live container log streaming.
+
+Acceptance criteria:
+
+- Users can inspect local Docker containers.
+- Users can inspect permitted Windows Event Log channels.
+- The application does not require administrator privileges for ordinary operations where Windows permissions allow access.
+
+## Phase 5 — Advanced Investigation
+
+Deliverables:
+
+- Cross-source correlation.
+- Timeline.
+- Error fingerprinting.
+- Error trends.
+- Source comparison.
+- Analytics dashboards.
+- Investigation notes.
+- Saved searches.
+
+Acceptance criteria:
+
+- Multiple sources can be investigated together.
+- Correlation results show their matching method.
+- Error grouping is deterministic.
+- Comparison results disclose incomplete source coverage.
+
+## Phase 6 — Optional AI
+
+Deliverables:
+
+- AI provider abstraction.
+- Local AI provider integration.
+- Optional remote provider.
+- Data masking.
+- Explicit user consent.
+- AI summaries and explanations.
+
+Acceptance criteria:
+
+- AI is disabled by default.
+- No data is transmitted without explicit consent.
+- AI results are clearly distinguished from verified analysis.
+
+# 26. Definition of Done
+
+A feature is complete only when:
+
+1. Its requirements are documented.
+2. Its implementation respects the architecture boundaries.
+3. It has appropriate unit tests.
+4. It has integration tests where applicable.
+5. Cancellation is supported for long-running operations.
+6. Errors are handled and presented clearly.
+7. Sensitive information is not leaked.
+8. Performance has been considered.
+9. UI operations do not block the UI thread.
+10. Documentation has been updated.
+11. No unrelated regressions are introduced.
+
+# 27. Architecture Decision Records
+
+The following decisions are considered baseline architectural decisions.
+
+| ID | Decision | Rationale |
+|---|---|---|
+| ADR-001 | WPF + C# | Native Windows desktop application |
+| ADR-002 | .NET 10 LTS | Stable supported runtime |
+| ADR-003 | Modular Monolith | Avoid unnecessary distributed complexity |
+| ADR-004 | OpenTelemetry-inspired log model | Standardized normalization |
+| ADR-005 | Connector architecture | Independent source integrations |
+| ADR-006 | Direct + Local modes | Different source and offline use cases |
+| ADR-007 | SQLite for local metadata/indexing | Lightweight local persistence |
+| ADR-008 | Streaming processing | Large file support |
+| ADR-009 | Bounded pipelines | Backpressure and memory control |
+| ADR-010 | MVVM | UI separation |
+| ADR-011 | Local-first privacy | No mandatory cloud dependency |
+| ADR-012 | Optional isolated AI module | Prevent AI from becoming a core dependency |
+| ADR-013 | Read-only source access | Prevent accidental external modifications |
+| ADR-014 | Capability-aware query model | Avoid misleading query behavior |
+
+# 28. Initial Release Acceptance Criteria
+
+The first public MVP is acceptable when all of the following are true:
+
+- [ ] Windows desktop application starts reliably.
+- [ ] Users can create and persist workspaces.
+- [ ] Users can open large local log files.
+- [ ] TXT and JSONL parsing works.
+- [ ] Multiline exceptions are supported.
+- [ ] Log records are normalized.
+- [ ] Users can filter by severity and timestamp.
+- [ ] Users can search by text and Correlation ID.
+- [ ] Users can inspect raw log records.
+- [ ] Error grouping is available.
+- [ ] Search results are streamed.
+- [ ] UI virtualization is enabled.
+- [ ] Cancellation works.
+- [ ] Export works.
+- [ ] Application remains responsive during large-file processing.
+- [ ] Credentials and user data are protected.
+
+The later database, Loki, Elasticsearch, Docker, and Event Log connectors must integrate without redesigning the core application.
+
+# 29. Final Product Definition
+
+Log Detective is a free, local-first Windows desktop application for investigating application and infrastructure logs.
+
+Its primary value is not simply displaying log files.
+
+Its value is providing a unified investigation experience across heterogeneous log sources.
+
+The product should make it possible to:
+
+- Open a local log file.
+- Connect to SQL Server or PostgreSQL.
+- Query Grafana Loki.
+- Search Elasticsearch.
+- Inspect Docker container logs.
+- Inspect Windows Event Logs.
+- Normalize the results.
+- Search and filter consistently.
+- Correlate distributed requests.
+- Group recurring exceptions.
+- Compare different sources.
+- Export investigation results.
+
+All of this should happen through one coherent desktop application without forcing the user to learn a different interface for every log storage system.
+
+**Product positioning:**
+
+> Log Detective — One place to investigate logs from anywhere.
