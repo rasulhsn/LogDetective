@@ -1,0 +1,34 @@
+name: Bug report
+description: Something does not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please remove names, tokens and other private data from logs and pictures.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: What did you do, and what happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Kind of source
+      options: [Files, SQL Server, PostgreSQL, Grafana Loki, Elasticsearch or OpenSearch, Docker, Kubernetes, OpenTelemetry, Windows Event Log, Plugin, Not related to a source]
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sample lines or message
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit, and Windows version

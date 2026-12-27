@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How to use Log Detective</title>
+  <meta name="description" content="Step by step: open logs, search, follow a request, find what is missing, connect sources, describe your own format and write a report.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="How to use Log Detective">
+  <meta property="og:description" content="Step by step: open logs, search, follow a request, find what is missing, connect sources, describe your own format and write a report.">
+  <meta property="og:image" content="https://rasulhsn.github.io/LogDetective/assets/screenshots/investigate.png">
+  <meta property="og:url" content="https://rasulhsn.github.io/LogDetective/guide.html">
+  <link rel="canonical" href="https://rasulhsn.github.io/LogDetective/guide.html">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site/site.css">
+  <script>try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch { }</script>
+  <script src="assets/site/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html"><img src="assets/logo.svg" width="32" height="32" alt="">Log Detective</a>
+    <nav aria-label="Pages">
+      <a href="index.html">Overview</a>
+      <a href="guide.html" aria-current="page">How to use it</a>
+      <a href="ldql.html">Queries</a>
+      <a href="extend.html">Extend it</a>
+      <a href="https://github.com/rasulhsn/LogDetective">GitHub</a>
+    </nav>
+    <button class="theme" type="button">Theme</button>
+  </div>
+</header>
+<main id="main">
+<div class="wrap doc">
+<aside class="toc" aria-label="On this page"><details open><summary>On this page</summary><ol>
+<li><a href="#open">Open logs</a></li>
+<li><a href="#search">Search</a></li>
+<li><a href="#errors">Understand the errors</a></li>
+<li><a href="#investigate">Investigate a request</a></li>
+<li><a href="#missing">Find what did not happen</a></li>
+<li><a href="#findings">Let the checks look</a></li>
+<li><a href="#report">Write the report</a></li>
+<li><a href="#sources">Connect a source</a></li>
+<li><a href="#formats">Read your own format</a></li>
+<li><a href="#settings">Settings and privacy</a></li>
+<li><a href="#keys">Keyboard shortcuts</a></li>
+<li><a href="#help">When something does not work</a></li>
+</ol></details></aside>
+<article>
+<h1>How to use it</h1>
+<p class="lead">From the first log file to the finished report. Every picture can be enlarged.</p>
+<h2 id="open">Open logs</h2>
+<p>Start the application and do one of these:</p>
+<ul>
+<li>Drag files, a folder or an archive onto the window.</li>
+<li>Press <kbd>Ctrl</kbd>+<kbd>O</kbd> for files or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> for a folder.</li>
+<li>Press <kbd>Ctrl</kbd>+<kbd>4</kbd> and choose <b>Add source</b> for a <a href="#sources">database, log server or container</a>.</li>
+</ul>
+<p>Each of them becomes a <b>source</b> in the side panel. The ticks decide which sources a search covers. Format, encoding and rotated files are detected.</p>
+<figure><a class="shot" href="assets/screenshots/quick-access.png"><img src="assets/screenshots/quick-access.png" width="2226" height="1291" alt="Quick access with a list of pages and commands" loading="lazy"></a><figcaption>Quick access: press Ctrl+K and type a few letters to reach any page or command.</figcaption></figure>
+
+<h2 id="search">Search</h2>
+<ol>
+<li>Press <kbd>F5</kbd> without any filter. You see the records of all sources in one order of time.</li>
+<li>Press <b>Errors only</b>, or type a part of the message and press <kbd>Enter</kbd>.</li>
+<li>Select a record. The panel below shows its fields, the original text, the JSON and the exception.</li>
+<li>Right-click it and choose <b>Filter by this record's identifier</b>. Now you see one request through all services.</li>
+</ol>
+<figure><a class="shot" href="assets/screenshots/log-explorer.png"><img src="assets/screenshots/log-explorer.png" width="2226" height="1291" alt="Log Explorer" loading="lazy"></a><figcaption>Log Explorer. The line above the table says for every source whether its search finished.</figcaption></figure>
+<div class="table"><table><thead><tr><th scope="col">Control</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr><td><code>.*</code></td><td>Reads the text as a regular expression</td></tr>
+<tr><td><code>Aa</code></td><td>Distinguishes upper and lower case</td></tr>
+<tr><td>Identifier box</td><td>Finds a trace, span or correlation ID exactly</td></tr>
+<tr><td>Time range</td><td>The last minutes, hours or days, or your own range</td></tr>
+<tr><td>Level chips</td><td>Show or hide a level. <i>Unknown</i> stands for records without a recognisable level</td></tr>
+<tr><td>Malformed</td><td>Only records that could not be read completely</td></tr>
+<tr><td>Live tail</td><td>Shows new records as they are written</td></tr>
+</tbody></table></div>
+<div class="note"><p>Databases, Loki, Elasticsearch, Docker and Kubernetes search only the last 24 hours when you choose no time range.</p></div>
+
+<h2 id="errors">Understand the errors</h2>
+<p>Press <kbd>Ctrl</kbd>+<kbd>2</kbd>. Errors that differ only in numbers, names or IDs are in one group.</p>
+<ul>
+<li><b>First seen</b> and the trend show when it began.</li>
+<li>Click a <b>related identifier</b> to follow that request.</li>
+<li><b>Ignore</b> hides a known error in this workspace. The records are not changed.</li>
+</ul>
+<figure><a class="shot" href="assets/screenshots/error-analysis.png"><img src="assets/screenshots/error-analysis.png" width="2226" height="1291" alt="Error Analysis" loading="lazy"></a><figcaption>Error Analysis: seven timeouts are one group.</figcaption></figure>
+<div class="note"><p>Error Analysis, Investigate, Findings and Analytics use the records of your last search. Search without filters first, so they see everything.</p></div>
+
+<h2 id="investigate">Investigate a request</h2>
+<p>Press <kbd>Ctrl</kbd>+<kbd>I</kbd>. Records with the same identifier are joined into transactions. Those with errors are red, and <b>Problems</b> hides the others. Select one, then change between the views:</p>
+<h3>Waterfall</h3>
+<p>What ran inside what, for how long, and which part decided the total time. A solid bar has a duration from the logs; a dashed one shows only the time between records.</p>
+<figure><a class="shot" href="assets/screenshots/investigate.png"><img src="assets/screenshots/investigate.png" width="2226" height="1291" alt="Waterfall" loading="lazy"></a></figure>
+<h3>Sequence</h3>
+<p>Which service called which, in what order. Repeated calls are recognisable at once.</p>
+<figure><a class="shot" href="assets/screenshots/sequence-diagram.png"><img src="assets/screenshots/sequence-diagram.png" width="2226" height="1291" alt="Sequence diagram" loading="lazy"></a></figure>
+<h3>Service map</h3>
+<p>All dependencies found in the logs. Drag services to arrange them, or give several the same group name. Dependencies that are only likely are drawn differently and can be hidden.</p>
+<figure><a class="shot" href="assets/screenshots/service-map.png"><img src="assets/screenshots/service-map.png" width="2226" height="1291" alt="Service map" loading="lazy"></a></figure>
+<h3>Timeline</h3>
+<p>Records and errors of each service over time. In 3D, drag to rotate, drag with <kbd>Shift</kbd> to move and use the wheel to zoom. In 2D, drag over a range to zoom into it.</p>
+<figure><a class="shot" href="assets/screenshots/timeline-3d.png"><img src="assets/screenshots/timeline-3d.png" width="2226" height="1291" alt="Timeline in 3D" loading="lazy"></a></figure>
+<h3>Time machine</h3>
+<p>Replays the recorded events. <kbd>Ctrl</kbd>+<kbd>Space</kbd> starts and stops, <kbd>Alt</kbd>+<kbd>Left</kbd> and <kbd>Alt</kbd>+<kbd>Right</kbd> go one record back or forward. All other views follow.</p>
+<figure><a class="shot" href="assets/screenshots/time-machine.png"><img src="assets/screenshots/time-machine.png" width="2226" height="1291" alt="Time machine" loading="lazy"></a></figure>
+
+<h2 id="missing">Find what did not happen</h2>
+<p>A missing step writes no error. Describe how the process should run, and Log Detective finds the runs that did not.</p>
+<ol>
+<li>Press <kbd>Ctrl</kbd>+<kbd>9</kbd> and choose <b>New</b> or a template.</li>
+<li>Name the field that all steps share, usually <code>correlation_id</code>.</li>
+<li>Add the steps. Each can be required, optional or forbidden, and can have its own time limit.</li>
+<li>Press <b>Search all sources</b>.</li>
+</ol>
+<figure><a class="shot" href="assets/screenshots/patterns.png"><img src="assets/screenshots/patterns.png" width="2226" height="1291" alt="Patterns" loading="lazy"></a><figcaption>Patterns: every order, with the step at which it stopped.</figcaption></figure>
+<p>The same as a query:</p>
+<div class="code"><pre tabindex="0"><code class="ldql">FROM all_sources
+SEQUENCE BY correlation_id WITHIN 10s
+  "received" AS received
+  THEN "Payment completed" AS paid
+  THEN "shipped" AS shipped
+  FIND INCOMPLETE</code></pre></div>
+<p><a href="ldql.html">More about queries</a></p>
+
+<h2 id="findings">Let the checks look</h2>
+<p>Press <kbd>Ctrl</kbd>+<kbd>J</kbd>. Ten checks examine the loaded records:</p>
+<div class="table"><table><thead><tr><th scope="col">Check</th><th scope="col">Finds</th></tr></thead><tbody>
+<tr><td>Slow operations and bottlenecks</td><td>Operations that take much longer than usual</td></tr>
+<tr><td>Retry storms and loops</td><td>One operation many times in one transaction</td></tr>
+<tr><td>Duplicate operations</td><td>The same text with the same key more than once</td></tr>
+<tr><td>Error bursts</td><td>Sudden peaks of errors</td></tr>
+<tr><td>Failure propagation</td><td>The service in which the errors of a transaction appear first</td></tr>
+<tr><td>New errors</td><td>Errors that appear after a quiet beginning</td></tr>
+<tr><td>Deployment comparison</td><td>Changes between versions of a service</td></tr>
+<tr><td>Missing log intervals</td><td>Unusually long gaps</td></tr>
+<tr><td>Unusual message volume</td><td>Far more or fewer messages than usual</td></tr>
+<tr><td>Rare warnings and errors</td><td>Messages that occur only a few times</td></tr>
+</tbody></table></div>
+<p>Limits can be changed under <b>Checks</b>. Tick a finding to include it in the report.</p>
+<figure><a class="shot" href="assets/screenshots/findings.png"><img src="assets/screenshots/findings.png" width="2226" height="1291" alt="Findings" loading="lazy"></a><figcaption>Findings: each one shows its records and its basis.</figcaption></figure>
+
+<h2 id="report">Write the report</h2>
+<ol>
+<li>Tick what matters on the Findings page, and select the transaction under Investigate.</li>
+<li>Press <kbd>Ctrl</kbd>+<kbd>R</kbd>, enter a title and a summary, and choose the content.</li>
+<li>Save it as PDF or HTML.</li>
+</ol>
+<p>Sensitive values are hidden by default. Masking recognises patterns, so read the report before you pass it on.</p>
+<figure><a class="shot" href="assets/screenshots/report.png"><img src="assets/screenshots/report.png" width="2226" height="1291" alt="Report" loading="lazy"></a></figure>
+
+<h2 id="sources">Connect a source</h2>
+<p>Open <b>Sources</b> (<kbd>Ctrl</kbd>+<kbd>4</kbd>), choose <b>Add source</b>, fill in the form, press <b>Test connection</b> and <b>Save</b>. <b>Browse…</b> lists the tables, indexes, labels, containers or channels of the server.</p>
+<figure><a class="shot" href="assets/screenshots/sources.png"><img src="assets/screenshots/sources.png" width="2226" height="1291" alt="Form for a PostgreSQL source" loading="lazy"></a><figcaption>The form for a PostgreSQL source.</figcaption></figure>
+<h3>SQL Server and PostgreSQL</h3>
+<p>Choose a table or view, or write one <code>SELECT</code>. Press <b>Load columns</b>, check which column is the time, the level and the message, and confirm the mapping. Searches start only after that.</p>
+<h3>Grafana Loki</h3>
+<p>Enter the address and a stream selector such as <code>{service_name="orders"}</code>. A tenant is needed only by some installations.</p>
+<h3>Elasticsearch and OpenSearch</h3>
+<p>Enter the address, an index or pattern such as <code>logs-*</code>, and the timestamp field, usually <code>@timestamp</code>.</p>
+<h3>Docker</h3>
+<p>Start Docker Desktop and choose the containers from the list. Only the engine on your computer can be used.</p>
+<h3>Kubernetes</h3>
+<p>Run <code>kubectl proxy</code> and use <code>http://localhost:8001</code>. This uses the login that kubectl already has. The connector was tested with a simulated server only.</p>
+<h3>OpenTelemetry</h3>
+<p>Open the JSON files of a collector, or send live data from a program on your computer while a live tail is open:</p>
+<div class="code"><pre tabindex="0"><code class="shell">$env:OTEL_EXPORTER_OTLP_ENDPOINT = "http://localhost:4318"
+$env:OTEL_EXPORTER_OTLP_PROTOCOL = "http/protobuf"</code></pre></div>
+<h3>Windows Event Log</h3>
+<p>Choose a channel. For <i>Security</i> you need administrator rights or the group <i>Event Log Readers</i>.</p>
+<div class="note"><p>Log Detective only reads. Still, use an account that may only read: that is the real protection.</p></div>
+<p><a href="https://github.com/rasulhsn/LogDetective/blob/main/docs/sources.md">All settings of every source</a></p>
+
+<h2 id="formats">Read your own format</h2>
+<p>If a format is not recognised, describe it once. Suppose a program writes this:</p>
+<div class="code"><pre tabindex="0"><code class="text">01.12.2026 10:00:00 E orders: payment failed
+at Shop.Pay()
+01.12.2026 10:00:01 W orders: retrying</code></pre></div>
+<ol>
+<li>Open <b>Definitions</b> (<kbd>Ctrl</kbd>+<kbd>0</kbd>), then <b>Parser formats</b>, and press <b>New</b>.</li>
+<li>Choose <b>Regex</b> and enter a pattern with names for the parts:
+<div class="code"><pre tabindex="0"><code class="text">^(?&lt;timestamp&gt;\S+ \S+) (?&lt;lvl&gt;\w) (?&lt;service&gt;\S+): (?&lt;message&gt;.*)$</code></pre></div></li>
+<li>Assign <code>lvl</code> to <code>level</code>. The other names are known.</li>
+<li>Enter the date format <code>dd.MM.yyyy HH:mm:ss</code> and the level names <code>E = Error</code> and <code>W = Warning</code>.</li>
+<li>Paste a sample. The table shows at once how it is understood.</li>
+<li>Save, and choose the profile as the <b>Format</b> of the source.</li>
+</ol>
+<figure><a class="shot" href="assets/screenshots/parser-profile.png"><img src="assets/screenshots/parser-profile.png" width="2226" height="1291" alt="Parser profile with a preview" loading="lazy"></a><figcaption>A parser profile with its preview. JSON and XML files can be described in the same way.</figcaption></figure>
+
+<h2 id="settings">Settings and privacy</h2>
+<div class="table"><table><thead><tr><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><td>Maximum results</td><td>200,000</td><td>Limits memory. A result that reaches it is marked incomplete</td></tr>
+<tr><td>Timeout per source</td><td>300 s</td><td>0 means no limit</td></tr>
+<tr><td>Search index</td><td>1,024 MB</td><td>Makes searches in files over 8 MB fast; 0 switches it off</td></tr>
+<tr><td>Masking</td><td>On in reports</td><td>Can also be applied to the display and to exports</td></tr>
+</tbody></table></div>
+<figure><a class="shot" href="assets/screenshots/settings.png"><img src="assets/screenshots/settings.png" width="2226" height="1291" alt="Settings page" loading="lazy"></a></figure>
+<p>Everything the application stores is in <code>%LOCALAPPDATA%\LogDetective</code>. Passwords are encrypted for your Windows account. <a href="https://github.com/rasulhsn/LogDetective/blob/main/docs/privacy-and-security.md">More about privacy</a></p>
+
+<h2 id="keys">Keyboard shortcuts</h2>
+<div class="table"><table><thead><tr><th scope="col">Shortcut</th><th scope="col">Action</th></tr></thead><tbody>
+<tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Quick access</td></tr>
+<tr><td><kbd>F5</kbd> / <kbd>Esc</kbd></td><td>Run what the page does / cancel</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd></td><td>Open files / a folder</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Export</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd> / <kbd>Ctrl</kbd>+<kbd>T</kbd></td><td>Side panel / theme</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>7</kbd></td><td>Log Explorer, Error Analysis, Correlation, Sources, Analytics, Compare, Notes</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>8</kbd>, <kbd>Ctrl</kbd>+<kbd>9</kbd>, <kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>Query, Patterns, Definitions</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>I</kbd>, <kbd>Ctrl</kbd>+<kbd>J</kbd>, <kbd>Ctrl</kbd>+<kbd>R</kbd></td><td>Investigate, Findings, Report</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd>, <kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Run, save (Query and Patterns)</td></tr>
+</tbody></table></div>
+
+<h2 id="help">When something does not work</h2>
+<div class="table"><table><thead><tr><th scope="col">Problem</th><th scope="col">Solution</th></tr></thead><tbody>
+<tr><td>A search finds nothing</td><td>Check the ticks in the side panel, the time range and the level chips. The line above the table shows failed sources</td></tr>
+<tr><td>Records have no time or level</td><td>Choose the format of the source yourself, or describe it</td></tr>
+<tr><td>Times are off by some hours</td><td>Set the time zone of the source</td></tr>
+<tr><td>Investigate shows no transactions</td><td>The records share no identifier. Add a correlation rule under <b>Definitions</b></td></tr>
+<tr><td>The application does not start</td><td>Start it with <code>LogDetective.exe --no-plugins</code></td></tr>
+</tbody></table></div>
+<p><a href="https://github.com/rasulhsn/LogDetective/blob/main/docs/troubleshooting.md">More problems and solutions</a></p>
+</article>
+</div>
+</main>
+<footer>
+  <div class="wrap">
+    <p>Log Detective by <a href="https://github.com/rasulhsn">Rasul Huseynov</a>, MIT licence</p>
+    <a href="https://github.com/rasulhsn/LogDetective/blob/main/docs/README.md">Full documentation</a>
+    <a href="https://github.com/rasulhsn/LogDetective/issues">Report a problem</a>
+    <a href="https://github.com/rasulhsn/LogDetective/blob/main/CONTRIBUTING.md">Contribute</a>
+  </div>
+</footer>
+</body>
+</html>

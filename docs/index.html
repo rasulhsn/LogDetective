@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log Detective: find out what actually happened</title>
+  <meta name="description" content="A free Windows application that reads logs from files, databases, containers and log servers, joins them into one timeline and shows what went wrong.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Log Detective: find out what actually happened">
+  <meta property="og:description" content="A free Windows application that reads logs from files, databases, containers and log servers, joins them into one timeline and shows what went wrong.">
+  <meta property="og:image" content="https://rasulhsn.github.io/LogDetective/assets/screenshots/investigate.png">
+  <meta property="og:url" content="https://rasulhsn.github.io/LogDetective/">
+  <link rel="canonical" href="https://rasulhsn.github.io/LogDetective/">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site/site.css">
+  <script>try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch { }</script>
+  <script src="assets/site/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html"><img src="assets/logo.svg" width="32" height="32" alt="">Log Detective</a>
+    <nav aria-label="Pages">
+      <a href="index.html" aria-current="page">Overview</a>
+      <a href="guide.html">How to use it</a>
+      <a href="ldql.html">Queries</a>
+      <a href="extend.html">Extend it</a>
+      <a href="https://github.com/rasulhsn/LogDetective">GitHub</a>
+    </nav>
+    <button class="theme" type="button">Theme</button>
+  </div>
+</header>
+<main id="main">
+<div class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <h1>One line in your logs explains it</h1>
+        <p class="lead">Log Detective finds that line, and everything that belongs to it. It reads logs from files, databases, containers and log servers, puts them on one timeline and follows a single request through all your services.</p>
+        <div class="actions"><a class="button main" href="#get">Download for Windows</a><a class="button" href="guide.html">See how it works</a></div>
+        <p class="fact"><b>Windows version</b> for Windows 10 and 11, free and open source. There is no version for Linux or macOS yet.</p>
+      </div>
+      <figure class="trail" aria-label="Log lines of four services. The failed payment of order 1004 is marked.">
+<span>14:01:00.280 INF payments  Payment completed for ORD-1003</span>
+<span>14:01:00.340 INF shipping  Order ORD-1003 shipped</span>
+<span>14:01:00.566 INF orders    Order ORD-1003 received</span>
+<span class="same">14:01:24.120 INF payments  Payment started for ORD-1004</span>
+<span class="hit">14:01:24.800 ERR payments  Payment failed for ORD-1004</span>
+<span class="same">14:01:24.880 INF orders    Order ORD-1004 received</span>
+<span class="same">14:01:24.900 INF gateway   HTTP POST /orders for ORD-1004</span>
+<span>14:01:44.120 WRN payments  Payment started for ORD-1005</span>
+<span>14:01:44.280 INF payments  Payment completed for ORD-1005</span>
+      </figure>
+    </div>
+    <figure><a class="shot" href="assets/screenshots/log-explorer.png"><img src="assets/screenshots/log-explorer.png" width="2226" height="1291" alt="Log Explorer with the records of four services and the failed payment selected"></a></figure>
+  </div>
+</div>
+
+<section id="story">
+  <div class="wrap">
+    <h2>Follow one failed order</h2>
+    <p class="intro">Order 1004 was never delivered. Four services wrote logs, 299 records in total. This is how you find out why. The pictures show the real application with sample logs.</p>
+    <ol class="steps">
+<li><div><h3>Which errors are there?</h3><p>Similar errors become one group: the type of the exception plus its message and stack trace, without the parts that vary. Here, seven payments ended with the same timeout.</p><p>You see when it began, how it develops and which orders are affected. One click follows order 1004.</p></div><figure><a class="shot" href="assets/screenshots/error-analysis.png"><img src="assets/screenshots/error-analysis.png" width="2226" height="1291" alt="Error Analysis with one group of seven timeouts" loading="lazy"></a></figure></li>
+<li><div><h3>What did this request do?</h3><p>All records with the same identifier become one transaction. The waterfall shows that the payment took 500 of 900 milliseconds, and then failed.</p><p>The same transaction can be seen as a sequence diagram, a service map or a timeline.</p></div><figure><a class="shot" href="assets/screenshots/investigate.png"><img src="assets/screenshots/investigate.png" width="2226" height="1291" alt="Trace waterfall of order 1004 through gateway, orders and payments" loading="lazy"></a></figure></li>
+<li><div><h3>Who else is affected?</h3><p>A short query describes how an order should run: received, paid, shipped, within ten seconds. Log Detective lists the eleven orders for which something is missing.</p><p>It says “not observed”, because a missing line does not prove that nothing happened.</p></div><figure><a class="shot" href="assets/screenshots/ldql.png"><img src="assets/screenshots/ldql.png" width="2226" height="1291" alt="LDQL query that finds incomplete orders" loading="lazy"></a></figure></li>
+<li><div><h3>Is anything else unusual?</h3><p>Ten checks look for retries, duplicates, gaps, bursts, slow operations and more. Here, some payments were started three times.</p><p>Every finding shows its records and says whether it was observed, is a statistical deviation or only a suspicion.</p></div><figure><a class="shot" href="assets/screenshots/findings.png"><img src="assets/screenshots/findings.png" width="2226" height="1291" alt="Findings page with repeated payments" loading="lazy"></a></figure></li>
+<li><div><h3>Hand over the evidence</h3><p>Collect findings, diagrams, notes and records in one PDF or HTML file. Passwords and personal data are hidden by default, and the report always states what was incomplete.</p></div><figure><a class="shot" href="assets/screenshots/report.png"><img src="assets/screenshots/report.png" width="2226" height="1291" alt="Report page with the content to include" loading="lazy"></a></figure></li>
+    </ol>
+  </div>
+</section>
+
+<section id="views">
+  <div class="wrap">
+    <h2>More ways to look at it</h2>
+    <p class="intro">All views of an investigation share one selection. Choose a record in one of them, and the others show the same moment.</p>
+    <div class="gallery">
+<figure><a class="shot" href="assets/screenshots/service-map.png"><img src="assets/screenshots/service-map.png" width="2226" height="1291" alt="Service map with four services" loading="lazy"></a><figcaption><b>Service map.</b> Dependencies found in the logs, with errors and durations, also in 3D.</figcaption></figure>
+<figure><a class="shot" href="assets/screenshots/sequence-diagram.png"><img src="assets/screenshots/sequence-diagram.png" width="2226" height="1291" alt="Sequence diagram of a transaction" loading="lazy"></a><figcaption><b>Sequence.</b> Who called whom, in which order, and what was tried again.</figcaption></figure>
+<figure><a class="shot" href="assets/screenshots/timeline-3d.png"><img src="assets/screenshots/timeline-3d.png" width="2226" height="1291" alt="Event timeline in 3D" loading="lazy"></a><figcaption><b>Timeline.</b> Records and errors of every service over time, in 2D or 3D.</figcaption></figure>
+<figure><a class="shot" href="assets/screenshots/time-machine.png"><img src="assets/screenshots/time-machine.png" width="2226" height="1291" alt="Time machine" loading="lazy"></a><figcaption><b>Time machine.</b> Replay the recorded events and stop at any error.</figcaption></figure>
+<figure><a class="shot" href="assets/screenshots/patterns.png"><img src="assets/screenshots/patterns.png" width="2226" height="1291" alt="Pattern builder with results" loading="lazy"></a><figcaption><b>Patterns.</b> Describe a process with forms instead of a query, and watch it live.</figcaption></figure>
+<figure><a class="shot" href="assets/screenshots/analytics.png"><img src="assets/screenshots/analytics.png" width="2226" height="1291" alt="Analytics page" loading="lazy"></a><figcaption><b>Analytics.</b> Volume, levels, services and the most frequent errors.</figcaption></figure>
+<figure><a class="shot" href="assets/screenshots/compare.png"><img src="assets/screenshots/compare.png" width="2226" height="1291" alt="Comparison of two sources" loading="lazy"></a><figcaption><b>Compare.</b> Two servers or versions side by side, with the errors only one of them has.</figcaption></figure>
+<figure><a class="shot" href="assets/screenshots/log-explorer-light.png"><img src="assets/screenshots/log-explorer-light.png" width="2226" height="1291" alt="Log Explorer in the light theme" loading="lazy"></a><figcaption><b>Light theme.</b> For bright rooms. Ctrl+T switches at any time.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2>What it does</h2>
+    <div class="areas">
+<div><h3>Read</h3><ul>
+<li><b>Files as they are.</b> Text, JSON, CSV, IIS and XML logs, in <code>.gz</code> and <code>.zip</code> too. Format and encoding are detected.</li>
+<li><b>Rotated logs in order.</b> <code>app.log</code>, <code>app.log.1</code> and <code>app.log.2.gz</code> are read as one log.</li>
+<li><b>Whole stack traces.</b> Lines of .NET, Java and Python exceptions stay with their record.</li>
+<li><b>Your own format.</b> Describe it once with a pattern and check the result in a preview. No code needed.</li>
+<li><b>Live tail.</b> Follow sources while they are written. Pausing loses nothing.</li>
+<li><b>Read only.</b> No source is ever changed.</li>
+</ul></div>
+<div><h3>Search</h3><ul>
+<li><b>One timeline.</b> Records of all sources in one order, whatever their time zones.</li>
+<li><b>Text, regular expressions and identifiers.</b> With filters for level and time.</li>
+<li><b>LDQL.</b> One query language for every source, with completion, a visual builder and an execution plan.</li>
+<li><b>Fast in large files.</b> With a search index, one trace in a 100 MB file is found in about 20 ms.</li>
+</ul></div>
+<div><h3>Understand</h3><ul>
+<li><b>Transactions.</b> Records are joined by trace, span or correlation ID, or by your own rules.</li>
+<li><b>Confirmed or inferred.</b> Relationships that are only likely are marked and drawn differently.</li>
+<li><b>Error groups.</b> With trend, first and last occurrence and affected identifiers. Known errors can be ignored.</li>
+<li><b>Processes that did not finish.</b> Incomplete, late, repeated or in the wrong order.</li>
+</ul></div>
+<div><h3>Keep</h3><ul>
+<li><b>Workspaces.</b> Sources, queries, bookmarks, notes and rules in one place, to export for colleagues.</li>
+<li><b>Reports.</b> PDF or HTML with diagrams and evidence.</li>
+<li><b>Export.</b> CSV, JSON, JSON Lines or text, with a warning when records seem to contain secrets.</li>
+<li><b>Masking.</b> Hides passwords, keys, e-mail addresses, card numbers and your own patterns.</li>
+</ul></div>
+    </div>
+  </div>
+</section>
+
+<section id="sources">
+  <div class="wrap">
+    <h2>Connects to where your logs are</h2>
+    <div class="table"><table><thead><tr><th scope="col">Source</th><th scope="col">What you can use</th><th scope="col">Live</th></tr></thead><tbody>
+<tr><td>Files</td><td>Single files, folders, archives, rotated logs</td><td>Yes</td></tr>
+<tr><td>SQL Server, PostgreSQL</td><td>A log table, a view or your own <code>SELECT</code></td><td>No</td></tr>
+<tr><td>Grafana Loki</td><td>Stream selector, with a list of the labels</td><td>Yes</td></tr>
+<tr><td>Elasticsearch, OpenSearch</td><td>Indexes, data streams and patterns such as <code>logs-*</code></td><td>No</td></tr>
+<tr><td>Docker</td><td>Containers of the local engine</td><td>Yes</td></tr>
+<tr><td>Kubernetes</td><td>Logs of pods, by namespace and label. Tested with a simulated server only, not yet with a real cluster</td><td>Yes</td></tr>
+<tr><td>OpenTelemetry</td><td>Recorded logs and traces, or live from programs on your computer</td><td>Yes</td></tr>
+<tr><td>Windows Event Log</td><td>Any channel, by provider, event ID and level</td><td>Yes</td></tr>
+<tr><td>Something else</td><td><a href="extend.html">Write a plugin</a></td><td>If you add it</td></tr>
+</tbody></table></div>
+    <p><a href="guide.html#sources">How to connect each source</a></p>
+  </div>
+</section>
+
+<div class="band">
+  <div class="wrap split">
+    <div>
+      <h2>Your logs stay with you</h2>
+      <ul class="plain">
+        <li>No account, no cloud service, no telemetry.</li>
+        <li>It connects only to the sources that you add.</li>
+        <li>Passwords and tokens are encrypted for your Windows account and never exported.</li>
+        <li>Databases are read in a read-only transaction.</li>
+      </ul>
+      <p><a href="https://github.com/rasulhsn/LogDetective/blob/main/docs/privacy-and-security.md">Privacy and security in detail</a></p>
+    </div>
+    <div>
+      <h2>It tells you what it does not know</h2>
+      <ul class="plain">
+        <li>Every source shows whether it finished, failed, timed out or reached a limit.</li>
+        <li>Incomplete results are marked, with the reason.</li>
+        <li>A record without a time never gets an invented one.</li>
+        <li>Results follow fixed rules. The same logs always give the same answer.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<section id="get">
+  <div class="wrap">
+    <h2>Get Log Detective for Windows</h2>
+    <p class="intro">Version 0.2.0 for Windows 10 and 11, 64 bit. Nothing else has to be installed. There is no version for Linux or macOS yet.</p>
+    <div class="split" style="margin-top:2.5rem">
+      <div>
+        <h3>Setup</h3>
+        <p>Installs the application for your user account, with an entry in the Start menu. No administrator rights are needed. A newer setup updates the old version and keeps your data.</p>
+        <div class="actions"><a class="button main" href="https://github.com/rasulhsn/LogDetective/releases/latest/download/LogDetective-Setup.exe">Download the setup</a></div>
+      </div>
+      <div>
+        <h3>Portable</h3>
+        <p>One file that runs without being installed, for example from a USB stick. Your workspaces are still stored in your Windows profile.</p>
+        <div class="actions"><a class="button" href="https://github.com/rasulhsn/LogDetective/releases/latest/download/LogDetective-Portable.exe">Download the portable version</a></div>
+      </div>
+    </div>
+    <div class="note"><p>The files are not signed yet, so Windows may warn you about an unknown publisher. Compare the checksum of your download with <code>SHA256SUMS.txt</code> on the <a href="https://github.com/rasulhsn/LogDetective/releases/latest">release page</a>. Then choose <b>More info</b> and <b>Run anyway</b>.</p></div>
+    <h3 style="margin:2.5rem 0 .5rem">Or build it yourself</h3>
+    <p>You need the <a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 SDK</a>.</p>
+    <div class="code"><pre tabindex="0"><code class="shell">git clone https://github.com/rasulhsn/LogDetective.git
+cd LogDetective
+dotnet run --project src/LogDetective.Desktop -c Release</code></pre></div>
+    <p><a href="guide.html">Then open your first log</a></p>
+  </div>
+</section>
+
+<section id="questions">
+  <div class="wrap">
+    <h2 style="margin-bottom:2rem">Questions</h2>
+    <details><summary>What does it cost?</summary><p>Nothing. The source code is published under the MIT licence, also for use at work.</p></details>
+    <details><summary>Does it run on Linux or macOS?</summary><p>Not yet. The user interface needs Windows. It can read logs from Linux servers through files, Loki, Elasticsearch or a database.</p></details>
+    <details><summary>How large may the logs be?</summary><p>Files are read as a stream, so their size does not decide how much memory is used. A search returns up to 200,000 records by default, and you can change that limit.</p></details>
+    <details><summary>Does it replace a monitoring system?</summary><p>No. It does not run in the background and sends no alerts. It is for the moment when you already know that something went wrong.</p></details>
+    <details><summary>Do my services need trace IDs?</summary><p>No, but they help. Without them you can relate records by another value, such as an order number, with a rule of your own.</p></details>
+    <details><summary>Can I add my own source or format?</summary><p>Yes. Many formats need only a <a href="guide.html#formats">parser profile</a>. For everything else, write a <a href="extend.html">plugin</a>.</p></details>
+  </div>
+</section>
+</main>
+<footer>
+  <div class="wrap">
+    <p>Log Detective by <a href="https://github.com/rasulhsn">Rasul Huseynov</a>, MIT licence</p>
+    <a href="https://github.com/rasulhsn/LogDetective/blob/main/docs/README.md">Full documentation</a>
+    <a href="https://github.com/rasulhsn/LogDetective/issues">Report a problem</a>
+    <a href="https://github.com/rasulhsn/LogDetective/blob/main/CONTRIBUTING.md">Contribute</a>
+  </div>
+</footer>
+</body>
+</html>

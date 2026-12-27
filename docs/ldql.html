@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LDQL: the query language of Log Detective</title>
+  <meta name="description" content="Learn LDQL with examples: filter, count, take values out of messages, follow requests and find steps that are missing.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="LDQL: the query language of Log Detective">
+  <meta property="og:description" content="Learn LDQL with examples: filter, count, take values out of messages, follow requests and find steps that are missing.">
+  <meta property="og:image" content="https://rasulhsn.github.io/LogDetective/assets/screenshots/investigate.png">
+  <meta property="og:url" content="https://rasulhsn.github.io/LogDetective/ldql.html">
+  <link rel="canonical" href="https://rasulhsn.github.io/LogDetective/ldql.html">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site/site.css">
+  <script>try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch { }</script>
+  <script src="assets/site/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html"><img src="assets/logo.svg" width="32" height="32" alt="">Log Detective</a>
+    <nav aria-label="Pages">
+      <a href="index.html">Overview</a>
+      <a href="guide.html">How to use it</a>
+      <a href="ldql.html" aria-current="page">Queries</a>
+      <a href="extend.html">Extend it</a>
+      <a href="https://github.com/rasulhsn/LogDetective">GitHub</a>
+    </nav>
+    <button class="theme" type="button">Theme</button>
+  </div>
+</header>
+<main id="main">
+<div class="wrap doc">
+<aside class="toc" aria-label="On this page"><details open><summary>On this page</summary><ol>
+<li><a href="#start">Start here</a></li>
+<li><a href="#filter">Filter</a></li>
+<li><a href="#count">Count and summarise</a></li>
+<li><a href="#extract">Take a value out of the text</a></li>
+<li><a href="#follow">Follow requests</a></li>
+<li><a href="#sequence">Find a step that is missing</a></li>
+<li><a href="#functions">Functions</a></li>
+<li><a href="#traps">Common mistakes</a></li>
+</ol></details></aside>
+<article>
+<h1>Ask your logs a question</h1>
+<p class="lead">LDQL is a query language that can only read. A query means the same for a file, a database or a log server.</p>
+<h2 id="start">Start here</h2>
+<p>Press <kbd>Ctrl</kbd>+<kbd>8</kbd>, enter a query and press <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. A query is read from top to bottom: each line takes the rows of the line before it.</p>
+<div class="code"><pre tabindex="0"><code class="ldql">FROM all_sources
+LAST 24h
+WHERE level &gt;= "Error"
+ORDER BY timestamp DESC
+LIMIT 500</code></pre></div>
+<p>The editor completes names and explains mistakes. If you prefer a form, use the <b>visual builder</b>; form and text always show the same query.</p>
+<figure><a class="shot" href="assets/screenshots/query-builder.png"><img src="assets/screenshots/query-builder.png" width="2226" height="1291" alt="Visual query builder" loading="lazy"></a><figcaption>The visual builder.</figcaption></figure>
+
+<h2 id="filter">Filter</h2>
+<div class="code"><pre tabindex="0"><code class="ldql">FROM all_sources
+WHERE service IN ("orders", "payments")
+  AND message CONTAINS "timeout"
+  AND NOT message CONTAINS "health check"</code></pre></div>
+<p>Fields of your logs can be used by name, nested ones too:</p>
+<div class="code"><pre tabindex="0"><code class="ldql">FROM all_sources
+WHERE order.customer.id = 4711
+SELECT timestamp, service, message</code></pre></div>
+<div class="table"><table><thead><tr><th scope="col">Operator</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><td><code>=</code> <code>!=</code> <code>&lt;</code> <code>&gt;=</code></td><td>Comparison. Text ignores upper and lower case; <code>==</code> does not</td></tr>
+<tr><td><code>CONTAINS</code>, <code>STARTS WITH</code>, <code>ENDS WITH</code></td><td>Part of a text</td></tr>
+<tr><td><code>MATCHES</code></td><td>Regular expression</td></tr>
+<tr><td><code>IN</code>, <code>BETWEEN … AND …</code></td><td>One of several values, a range</td></tr>
+<tr><td><code>IS NULL</code>, <code>IS NOT NULL</code></td><td>The field is missing or present</td></tr>
+</tbody></table></div>
+
+<h2 id="count">Count and summarise</h2>
+<p>The most frequent errors. <code>error_pattern</code> is the message without the parts that vary:</p>
+<div class="code"><pre tabindex="0"><code class="ldql">FROM all_sources
+WHERE level &gt;= "Error"
+GROUP BY service, error_pattern
+  AGGREGATE min(timestamp) AS first_seen, max(timestamp) AS last_seen
+ORDER BY count DESC</code></pre></div>
+<p>Errors in intervals of five minutes:</p>
+<div class="code"><pre tabindex="0"><code class="ldql">FROM all_sources
+WHERE level &gt;= "Error"
+GROUP BY bucket(timestamp, 5m) AS time, service
+ORDER BY time</code></pre></div>
+<p>Services in which more than 5 % of the records are errors. A <code>WHERE</code> after <code>GROUP BY</code> filters the groups:</p>
+<div class="code"><pre tabindex="0"><code class="ldql">FROM all_sources
+LET failed = if(level &gt;= "Error", 1, 0)
+GROUP BY service AGGREGATE sum(failed) AS errors
+LET share = errors / count
+WHERE share &gt; 0.05
+ORDER BY share DESC</code></pre></div>
+
+<h2 id="extract">Take a value out of the text</h2>
+<div class="code"><pre tabindex="0"><code class="ldql">FROM all_sources
+EXTRACT order_id FROM message USING REGEX "OrderId[=: ]+(\w+)"
+WHERE order_id IS NOT NULL
+GROUP BY order_id AGGREGATE max(level) AS worst_level
+ORDER BY count DESC</code></pre></div>
+<p>If you need the value often, save it as a virtual field under <b>Definitions</b>.</p>
+
+<h2 id="follow">Follow requests</h2>
+<p>Requests that touched several services and contain an error, slowest first:</p>
+<div class="code"><pre tabindex="0"><code class="ldql">FROM all_sources
+CORRELATE BY correlation_id
+WHERE service_count &gt; 1 AND error_count &gt; 0
+ORDER BY duration DESC
+LIMIT 100</code></pre></div>
+
+<h2 id="sequence">Find a step that is missing</h2>
+<div class="code"><pre tabindex="0"><code class="ldql">FROM all_sources
+SEQUENCE BY correlation_id WITHIN 10s
+  "received" AS received
+  THEN "Payment completed" AS paid
+  THEN "shipped" AS shipped
+  FIND INCOMPLETE</code></pre></div>
+<figure><a class="shot" href="assets/screenshots/ldql.png"><img src="assets/screenshots/ldql.png" width="2226" height="1291" alt="Result of a sequence query" loading="lazy"></a><figcaption>Eleven orders are incomplete. The panel on the right shows which steps were observed.</figcaption></figure>
+<p>Steps may finish in any order, and the clocks of the servers may differ a little:</p>
+<div class="code"><pre tabindex="0"><code class="ldql">FROM all_sources
+SEQUENCE BY correlation_id WITHIN 10m TOLERANCE 100ms
+  "order created" AS created
+  THEN ALL OF ("payment" AS payment, "stock" AS stock)
+  THEN "shipped" AS shipped
+  FIND ANY</code></pre></div>
+<p>Operations that failed at least twice before they succeeded:</p>
+<div class="code"><pre tabindex="0"><code class="ldql">FROM all_sources
+SEQUENCE BY correlation_id WITHIN 5m
+  (level &gt;= "Error") AS failure REPEAT 2 TO 20
+  THEN "completed" AS success
+  FIND COMPLETE</code></pre></div>
+
+<h2 id="functions">Functions</h2>
+<div class="table"><table><thead><tr><th scope="col">For</th><th scope="col">Functions</th></tr></thead><tbody>
+<tr><td>Text</td><td><code>lower</code> <code>upper</code> <code>trim</code> <code>length</code> <code>substring</code> <code>replace</code> <code>concat</code></td></tr>
+<tr><td>Values in text</td><td><code>regex_extract</code> <code>json_extract</code></td></tr>
+<tr><td>Conversion</td><td><code>text</code> <code>number</code> <code>time</code> <code>ms</code> <code>seconds</code> <code>minutes</code> <code>to_ms</code></td></tr>
+<tr><td>Numbers</td><td><code>abs</code> <code>round</code></td></tr>
+<tr><td>Time</td><td><code>bucket</code> <code>hour</code> <code>weekday</code> <code>now</code></td></tr>
+<tr><td>Choice</td><td><code>coalesce</code> <code>if</code></td></tr>
+<tr><td>Groups</td><td><code>count</code> <code>sum</code> <code>avg</code> <code>min</code> <code>max</code> <code>distinct</code> <code>percentile</code></td></tr>
+</tbody></table></div>
+
+<h2 id="traps">Common mistakes</h2>
+<div class="table"><table><thead><tr><th scope="col">Instead of</th><th scope="col">Write</th><th scope="col">Because</th></tr></thead><tbody>
+<tr><td><code>elapsed &gt; 500ms</code></td><td><code>ms(elapsed) &gt; 500ms</code></td><td>A plain number has no unit</td></tr>
+<tr><td><code>a != 1</code></td><td><code>a IS NOT NULL AND a != 1</code></td><td>A missing value is also not equal to 1</td></tr>
+<tr><td><code>LIMIT 10</code> alone</td><td><code>ORDER BY</code> before <code>LIMIT</code></td><td>Without an order, you get any ten rows</td></tr>
+</tbody></table></div>
+<p>The <a href="https://github.com/rasulhsn/LogDetective/blob/main/docs/platform/ldql.md">language reference</a> describes every rule, the grammar and the limits. The <a href="https://github.com/rasulhsn/LogDetective/blob/main/docs/ldql-cookbook.md">cookbook</a> has more examples.</p>
+</article>
+</div>
+</main>
+<footer>
+  <div class="wrap">
+    <p>Log Detective by <a href="https://github.com/rasulhsn">Rasul Huseynov</a>, MIT licence</p>
+    <a href="https://github.com/rasulhsn/LogDetective/blob/main/docs/README.md">Full documentation</a>
+    <a href="https://github.com/rasulhsn/LogDetective/issues">Report a problem</a>
+    <a href="https://github.com/rasulhsn/LogDetective/blob/main/CONTRIBUTING.md">Contribute</a>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,69 @@
+# Privacy and security
+
+## In short
+
+- Log Detective runs on your computer. There is no account, no cloud service and no telemetry.
+- It connects only to the sources that you add. The page *Sources* shows all of them.
+- It never writes to a source, and never renames or deletes a log file.
+
+## What is stored, and where
+
+| What | Where |
+|---|---|
+| Workspaces, settings, history | `%LOCALAPPDATA%\LogDetective\logdetective.db` |
+| Search indexes of large files | `%LOCALAPPDATA%\LogDetective\index\` |
+| Diagnostic logs of the application, 14 days | `%LOCALAPPDATA%\LogDetective\logs\` |
+| Plugins | `%LOCALAPPDATA%\LogDetective\plugins\` |
+
+Log records are not copied into the database, except bookmarks. A search index holds times, levels and a compressed
+fingerprint of the text (a Bloom filter), not the text itself; only the header line of formats such as CSV is kept. Diagnostic logs contain events of the application, never your log
+records. To remove everything, delete the folder.
+
+## Passwords and tokens
+
+They are encrypted with Windows DPAPI for your user account. They never appear in workspace exports or diagnostic logs, and are
+never sent over plain HTTP to another computer. HTTP redirects are not followed, so a server cannot pass them on.
+
+## Read-only access
+
+| Source | How writing is prevented |
+|---|---|
+| Files | Opened for reading and shared, so the writing program is not disturbed |
+| Databases | One `SELECT` with parameters in a read-only transaction; other statements are rejected |
+| Loki, Elasticsearch, Kubernetes, Docker | Only the parts of the interface that read |
+
+Use an account that may only read. That protects you even if the application has a bug.
+
+## Masking
+
+Masking replaces sensitive values with a placeholder. It is **on by default in reports**. Switch it on in **Settings** to
+apply it to the display and to exports as well.
+
+| Rule | Hides |
+|---|---|
+| Secrets | Passwords, tokens and keys in text, private keys, AWS keys |
+| Fields | The values of fields such as `password`, `api_key`, `authorization`, `cookie`; the list can be changed |
+| Personal data | E-mail addresses and card numbers |
+| Your own | Regular expressions |
+
+The settings page has a field to try the rules. Masking recognises patterns; it cannot know every secret. Read a report before you
+pass it on.
+
+## Untrusted logs
+
+Logs often contain text from outside. Log Detective treats it as data:
+
+- Regular expressions run in linear time or are stopped.
+- Archives, XML and binary messages are limited in size and depth. External XML entities are never loaded.
+- CSV exports cannot start formulas in a spreadsheet.
+- HTML reports contain no scripts and forbid them.
+- The OpenTelemetry receiver listens only on this computer, only while a live tail is open, and refuses requests from web pages.
+
+## Plugins
+
+Plugins have the rights of your user account. None runs before you allow it, and a changed plugin must be allowed again. See
+[extending.md](extending.md#safety).
+
+## Report a security problem
+
+See [SECURITY.md](../SECURITY.md).

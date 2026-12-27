@@ -1,0 +1,35 @@
+# Changelog
+
+## Unreleased
+
+## 0.2.0 (28 December 2026)
+
+### Added
+- **LDQL**, a read-only query language for all sources, with an editor, a visual builder and an execution plan
+- **Investigate**: waterfall, sequence diagram, service map, event timeline in 2D and 3D, and a time machine
+- **Patterns** that find incomplete, late, repeated or wrongly ordered processes, also live
+- **Findings**: ten checks with adjustable limits, and your own rules
+- **Reports** as PDF and HTML
+- **Definitions**: parser profiles, virtual fields, correlation rules and detection rules, with import and export
+- Sources: Kubernetes, OpenTelemetry and IIS W3C logs
+- Plugins for sources, formats and checks
+- Search index for large files
+- Masking of sensitive values
+- Quick access (`Ctrl+K`), hiding the side panel (`Ctrl+B`), switching the theme (`Ctrl+T`)
+- A setup and a portable version for Windows
+- Complete documentation and a website
+
+### Changed
+- New design with grouped navigation, smooth scrolling and transitions. Pages keep their state
+- Records of several sources are put into one order of time when a search has finished
+
+### Fixed
+- Records that had already been read were lost when a source ended through a limit, a timeout, an error or cancellation
+- SQL time filters were shifted by the local UTC offset for columns without a time zone
+- Searches for a trace, span or correlation ID were ignored by four connectors
+- Loki, and Elasticsearch or OpenSearch without a point-in-time, could leave out records that share one time
+
+## 0.1.0
+
+First version: files, SQL Server, PostgreSQL, Loki, Elasticsearch and OpenSearch, Docker, Windows Event Log; search, live tail, error
+analysis, correlation, analytics, comparison, notes, workspaces and export.
