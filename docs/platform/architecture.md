@@ -46,6 +46,7 @@ Application     Fields/           field names, aliases, nested paths, JSON path,
                 Reporting/        report model, HTML writer, PDF writer
                 Masking/          one masker for display, reports and exports
                 Clocks/           offsets between clocks, evidence, corrected timeline
+                Quality/          rules, one shared pass, collectors, scoring, profiles, snapshots, comparison, advice
                 Remote/           connections, trusted servers, browsing, reading limits, activity: contracts without a protocol
                 Plugins/          contracts for plugins
 Infrastructure  Files/Parsing     parsers and data-driven profiles
@@ -62,6 +63,7 @@ Rules, enforced by `ArchitectureTests`:
 - `Ldql.Syntax` does not reference semantics, planning or execution.
 - Relationships and Tracing do not know Detection or Visualization; those do not know Reporting.
 - Remote does not know queries or workspaces, and nothing in Sources knows Remote.
+- Quality does not know Reporting or Visualization. Detection, Clocks, Relationships, Masking and the other engines do not know Quality.
 - View models never use Infrastructure; they receive engines and interfaces through the constructor.
 
 ## 3. Decisions
@@ -106,6 +108,21 @@ assign the result. `LatestResult` drops a result when the user has changed the s
 
 **Findings state their basis:** observed, statistical or suspected cause. No check claims a root cause.
 
+**A corrected time is never stored in a record.** Views ask `RecordClock` for the time of a record. A correction therefore cannot be
+applied twice, and switching it off needs no undo.
+
+**Quality rules share one pass.** 112 rules that read the logs one after the other would need 112 passes. `QualityPass` examines
+batches in parallel and merges their counts in the order of the records, so the result does not depend on the number of threads:
+
+    source → parser → batches → per record: rules and collectors → merge → conclusions of the collectors → scores
+
+- A *record rule* is a function from one record to a verdict. An *aggregate rule* asks a shared collector (fields, services,
+  templates, identifiers, operations), so each of these structures exists once.
+- Every collector is bounded. What exceeds a bound is counted as "others" or sampled, and the numbers are marked as estimated.
+- Scores are calculated from counts afterwards (`QualityScorer`). New weights or limits need no second pass.
+- A rule that throws is reported as failed and lowers the coverage; the other rules go on.
+- Confidential values are masked when an example is created. Nothing after that point sees the original.
+
 ## 4. Reading and the search index
 
 `LineReader` returns lines with their byte positions and a bounded length. A parser that can start in the middle of a file
@@ -140,6 +157,8 @@ between the check and its use. See [plugins.md](plugins.md).
 | XML | DTDs prohibited, no resolver, bounded size |
 | OTLP | Bounded message size and nesting; the receiver listens on localhost, only while a live view is open, and refuses requests from web pages |
 | Queries | LDQL can only read. SQL conditions are parameters inside a read-only transaction |
+| Remote files | The server is refused until its key is confirmed; names and links are data, loops are cut, previews and copies are limited in size |
+| Quality profiles | Data only, checked before import; regular expressions run in `SafeRegex` |
 | Servers | Credentials are not sent over plain HTTP to another computer; redirects are not followed |
 | Reports | HTML has no scripts and a policy that forbids them; every value is encoded |
 

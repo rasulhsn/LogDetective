@@ -18,6 +18,9 @@ public static class WorkspaceMigrations
 
         // 2 -> 3: settings of the clock analysis and the switch for clock corrections (optional).
         _ => { },
+
+        // 3 -> 4: profiles, selected profile and prices of the log quality analysis (optional).
+        _ => { },
     ];
 
     public static int CurrentVersion => Steps.Length + 1;

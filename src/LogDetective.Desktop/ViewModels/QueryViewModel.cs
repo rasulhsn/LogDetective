@@ -14,6 +14,7 @@ using LogDetective.Desktop.Converters;
 using LogDetective.Desktop.Navigation;
 using LogDetective.Desktop.Services;
 using LogDetective.Desktop.ViewModels.Builder;
+using LogDetective.Desktop.ViewModels.Quality;
 using LogDetective.Domain.Analysis;
 using LogDetective.Domain.Logs;
 using LogDetective.Domain.Sources;
@@ -329,16 +330,40 @@ public sealed partial class QueryViewModel : ObservableObject, INavigationAware,
     [RelayCommand]
     private void OpenInExplorer()
     {
-        var entries = Rows.SelectMany(EntriesOf).DistinctBy(e => (e.SourceId, e.RecordId)).ToList();
+        var entries = Records();
         if (entries.Count == 0)
         {
-            SetStatus("The rows of this result are summaries. Remove GROUP BY or SELECT to get the records.", StatusKind.Warning);
             return;
         }
 
         _results.Load(entries, _report is { IsComplete: true } ? ResultAccuracy.ExactLocal : ResultAccuracy.Partial,
             _report is { IsComplete: true } ? null : "The query result is incomplete.");
         _navigation.NavigateTo<LogExplorerViewModel>().ShowLoaded($"{entries.Count:N0} records from an LDQL query.");
+    }
+
+    /// <summary>Checks the log quality of the records of the result.</summary>
+    [RelayCommand]
+    private Task AnalyzeQualityAsync()
+    {
+        var entries = Records();
+        if (entries.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        return _navigation.NavigateTo<LogQualityViewModel>().AnalyzeAsync(entries, "Result of an LDQL query", _report is { IsComplete: true } ? null : "The query result is incomplete.");
+    }
+
+    /// <summary>The records behind the rows. Says so when there are none.</summary>
+    private List<LogEntry> Records()
+    {
+        var entries = Rows.SelectMany(EntriesOf).DistinctBy(e => (e.SourceId, e.RecordId)).ToList();
+        if (entries.Count == 0)
+        {
+            SetStatus(Rows.Count == 0 ? "Run a query that returns records first." : "The rows of this result are summaries. Remove GROUP BY or SELECT to get the records.", StatusKind.Warning);
+        }
+
+        return entries;
     }
 
     [RelayCommand]

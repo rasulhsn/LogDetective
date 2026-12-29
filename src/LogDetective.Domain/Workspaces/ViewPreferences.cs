@@ -20,6 +20,28 @@ public sealed record ViewPreferences
     public string? TimelineMetric { get; init; }
 
     public string? TimelineLane { get; init; }
+
+    public QualityViewPreferences Quality { get; init; } = new();
 }
 
 public sealed record GraphPosition(double X, double Y);
+
+/// <summary>What the user last chose on the log quality page.</summary>
+public sealed record QualityViewPreferences
+{
+    public string? Section { get; init; }
+
+    public string? Scope { get; init; }
+
+    public string? Mode { get; init; }
+
+    public double SamplePercent { get; init; } = 10;
+
+    public int QuickRecords { get; init; } = 20_000;
+
+    /// <summary>The logging library of the code examples. Null: the one that the logs point to.</summary>
+    public string? Framework { get; init; }
+
+    /// <summary>Width of the details next to a list, by section.</summary>
+    public IReadOnlyDictionary<string, double> DetailWidths { get; init; } = new Dictionary<string, double>();
+}

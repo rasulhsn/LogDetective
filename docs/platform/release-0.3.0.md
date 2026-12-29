@@ -29,9 +29,11 @@ Decisions that must hold:
 - [x] 2. Clock analysis: engine, corrected timeline, page, tests. Described in `docs/clock-analysis.md`. After this phase: build without warnings, 649 tests passed, 10 skipped
 - [x] 3. SSH/SFTP: profiles, authentication, host keys, sessions. Described in `docs/remote-files.md`
 - [x] 4. SSH/SFTP: explorer, reading, live tail, wizard, tests. After this phase: build without warnings, 736 tests passed, 10 skipped
-- [ ] 5. Log quality: rule engine and scoring
-- [ ] 6. Log quality: built-in rules
-- [ ] 7. Log quality: pages
-- [ ] 8. Log quality: reports, snapshots, comparison
-- [ ] 9. Performance and regression tests
-- [ ] 10. Documentation, website, pictures, final check
+- [x] 5. Log quality: rule engine and scoring, rules from plugins, settings in the workspace. About 11 MB/s for a 103 MB file of JSON records; reading it for the first time without an analysis reaches 26 MB/s
+- [x] 6. Log quality: 112 built-in rules, each with a log that breaks it and one that does not; ten profiles; code examples for six libraries; cost estimate
+- [x] 7. Log quality: ten sections with drill-down from the score to the original records, scopes and ways of reading, live tail, states, both themes, small windows
+- [x] 8. Log quality: PDF, HTML, JSON and CSV, saved results with a keeping period, comparison of results, sources, periods, services and versions. After this phase: build without warnings, 1161 tests passed, 10 skipped
+- [x] 9. Performance and regression tests: files of 100 MB, 1 GB and 3 GB, reaction of the window, transfer of remote files. Numbers in [benchmarks.md](benchmarks.md)
+- [x] 10. Documentation, website, pictures, final check: build without warnings, 1170 tests passed, 14 skipped (8 need real servers, 6 draw pictures or measure and were run separately)
+
+Not done, because it needs systems that are not available here: a run against a real OpenSSH server and a real Kubernetes cluster.

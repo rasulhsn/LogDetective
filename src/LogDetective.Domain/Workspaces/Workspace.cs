@@ -1,6 +1,7 @@
 using LogDetective.Domain.Detection;
 using LogDetective.Domain.Fields;
 using LogDetective.Domain.Parsing;
+using LogDetective.Domain.Quality;
 using LogDetective.Domain.Relationships;
 using LogDetective.Domain.Sequences;
 using LogDetective.Domain.Sources;
@@ -48,6 +49,8 @@ public sealed record Workspace
     public IReadOnlyList<DetectionRule> DetectionRules { get; init; } = [];
 
     public IReadOnlyList<DetectorSettings> Detectors { get; init; } = [];
+
+    public QualitySettings Quality { get; init; } = new();
 
     public ViewPreferences View { get; init; } = new();
 

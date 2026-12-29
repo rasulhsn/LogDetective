@@ -4,6 +4,7 @@ using LogDetective.Application.Abstractions;
 using LogDetective.Application.Common;
 using LogDetective.Application.Detection;
 using LogDetective.Application.Plugins;
+using LogDetective.Application.Quality;
 using LogDetective.Application.Sources;
 using LogDetective.Domain.Sources;
 using Microsoft.Extensions.Logging;
@@ -24,6 +25,7 @@ public sealed class PluginCatalog : IPluginCatalog
     private readonly List<ILogSourceConnector> _connectors = [];
     private readonly List<IDetector> _detectors = [];
     private readonly List<IRecordParserProvider> _parsers = [];
+    private readonly List<ILogQualityRule> _qualityRules = [];
 
     private PluginCatalog(string directory, string approvalPath, ILogger logger)
     {
@@ -40,6 +42,8 @@ public sealed class PluginCatalog : IPluginCatalog
     public IReadOnlyList<IDetector> Detectors => _detectors;
 
     public IReadOnlyList<IRecordParserProvider> Parsers => _parsers;
+
+    public IReadOnlyList<ILogQualityRule> QualityRules => _qualityRules;
 
     internal SecretReader Secrets { get; } = new();
 
@@ -128,6 +132,7 @@ public sealed class PluginCatalog : IPluginCatalog
             _connectors.AddRange(registry.Connectors);
             _detectors.AddRange(registry.Detectors);
             _parsers.AddRange(registry.Parsers);
+            _qualityRules.AddRange(registry.QualityRules);
             _logger.LogInformation("Plugin {Plugin} loaded ({Fingerprint})", package.Id, package.Fingerprint);
             return info with { Status = PluginStatus.Loaded, Contributions = registry.Contributions };
         }
@@ -166,6 +171,8 @@ public sealed class PluginCatalog : IPluginCatalog
         public List<IDetector> Detectors { get; } = [];
 
         public List<IRecordParserProvider> Parsers { get; } = [];
+
+        public List<ILogQualityRule> QualityRules { get; } = [];
 
         public List<string> Contributions { get; } = [];
 
@@ -207,6 +214,14 @@ public sealed class PluginCatalog : IPluginCatalog
             }
 
             Parsers.Add(new OwnParsers(pluginId, provider));
+        }
+
+        public void AddQualityRule(ILogQualityRule rule)
+        {
+            Check("quality rule", rule.Info.Id);
+            _ = new DetectorValues(rule.Info.AllSettings, null);
+            Contributions.Add("Log quality rule: " + rule.Info.Title);
+            QualityRules.Add(rule);
         }
 
         private void Check(string kind, string id)

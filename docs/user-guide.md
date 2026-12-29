@@ -5,7 +5,9 @@
 - [Query](#query)
 - [Patterns](#patterns)
 - [Investigate](#investigate)
+- [Clock Analysis](#clock-analysis)
 - [Findings](#findings)
+- [Log Quality](#log-quality)
 - [Error Analysis](#error-analysis)
 - [Correlation](#correlation)
 - [Analytics and Compare](#analytics-and-compare)
@@ -28,7 +30,8 @@
 - **Ctrl+T** switches between the dark and the light theme.
 
 A search covers only the ticked sources. LDQL queries over `all_sources` and patterns cover every *enabled* source; a source
-is enabled or disabled on the Sources page.
+is enabled or disabled on the Sources page. Log files on a server are added there with **Add remote files…**; see
+[Remote files over SSH/SFTP](remote-files.md).
 
 ## Log Explorer
 
@@ -58,6 +61,8 @@ message, the original text or the JSON.
 Event Log. While it is paused, new lines are kept, not lost.
 
 **Export** writes CSV, JSON, JSON Lines or text. You are warned first when the records seem to contain secrets.
+
+**Log quality** passes the shown or the selected records on to the [quality analysis](#log-quality).
 
 ## Query
 
@@ -136,6 +141,15 @@ it. Click a column to list its records.
 
 ![Time machine](assets/screenshots/time-machine.png)
 
+## Clock Analysis
+
+![Clock Analysis](assets/screenshots/clock-analysis.png)
+
+When the clocks of two machines differ, an answer can seem to come before its question. This page (**Ctrl+L**) compares the clocks
+behind the loaded records and estimates how far they are apart, with a range and the strength of the evidence. If you agree
+with an offset, one click corrects the timeline; the records keep their original times.
+[Clock analysis](clock-analysis.md) explains the method and its limits.
+
 ## Findings
 
 ![Findings](assets/screenshots/findings.png)
@@ -161,6 +175,20 @@ Every finding states its basis: **observed** (the records say it directly), **st
 - Change the limits of each check, or switch it off, under **Checks**.
 - **Message patterns** groups similar messages; `<*>` stands for the parts that differ.
 - Tick a finding to include it in the report.
+
+## Log Quality
+
+![Log Quality](assets/screenshots/log-quality.png)
+
+*Findings* looks for problems of your system. **Log Quality** (**Ctrl+Q**) looks for problems of its **logs**: missing times and
+identifiers, errors without a stack trace, passwords in clear text, noise, and what you would miss in an investigation.
+
+1. Choose the records, a way of reading and a [profile](log-quality.md#profiles), then press **Analyze**.
+2. Follow the lost points from the overview to a finding, and from there to the original records.
+3. Improve the logging, analyze new logs, and choose **Compare**.
+
+The score follows a [documented formula](log-quality.md#how-the-score-is-calculated), and the
+[rule catalog](quality-rules.md) explains each rule. Confidential values are always masked here, whatever the setting is.
 
 ## Error Analysis
 
@@ -194,8 +222,8 @@ only one of them.
 **Notes** keeps findings, hypotheses and next steps with the workspace.
 
 **Report** collects what you choose: marked findings, the selected transaction with its waterfall and sequence diagram, the
-service map, the timeline, bookmarks, notes, query and pattern results, and records. It is saved as PDF or as an HTML file
-without scripts.
+service map, the timeline, bookmarks, notes, query and pattern results, the log quality, and records. It is saved as PDF or as
+an HTML file without scripts.
 
 ![Report](assets/screenshots/report.png)
 
@@ -242,6 +270,7 @@ incident. **File › Export workspace** writes it as JSON for a colleague; passw
 | `Ctrl+1` … `Ctrl+7` | Log Explorer, Error Analysis, Correlation, Sources, Analytics, Compare, Notes |
 | `Ctrl+8`, `Ctrl+9`, `Ctrl+0` | Query, Patterns, Definitions |
 | `Ctrl+I`, `Ctrl+J`, `Ctrl+R` | Investigate, Findings, Report |
+| `Ctrl+L`, `Ctrl+Q` | Clock Analysis, Log Quality |
 | `Ctrl+Enter`, `Ctrl+S` | Run, save (Query and Patterns) |
 | `Ctrl+Shift+F` | Format the query |
 | `Ctrl+Space`, `Alt+Left`, `Alt+Right` | Play or pause, previous, next record (Investigate) |

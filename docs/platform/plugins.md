@@ -2,8 +2,8 @@
 
 Audience: .NET developers. A tutorial with explained examples is in [extending.md](../extending.md).
 
-A plugin is a .NET 10 class library. It can add **connectors** (sources), **parsers** (file formats) and **detectors**
-(checks on the Findings page). [samples/Sample.Plugin](../../samples/Sample.Plugin) contains one of each.
+A plugin is a .NET 10 class library. It can add **connectors** (sources), **parsers** (file formats), **detectors**
+(checks on the Findings page) and **quality rules** (checks of the log quality analysis). [samples/Sample.Plugin](../../samples/Sample.Plugin) contains one of each.
 
 Try the application's own means first: most text, JSON and XML formats need only a parser profile, and many checks can be
 written as an LDQL rule. Both are created under *Definitions* without any code.
@@ -42,6 +42,8 @@ written as an LDQL rule. Both are created under *Definitions* without any code.
   passwords through `registry.Secrets`.
 - **Parsers** are chosen by the user for a source. They do not take part in automatic detection.
 - **Detectors** must be deterministic, and every finding must say whether it is observed, statistical or a suspicion.
+- **Quality rules** implement `ILogQualityRule`, or use `QualityRule.ForRecords`. Raise `Version` when a rule judges the same
+  records differently, so that old and new results are not compared by mistake. Notes must not contain values of a record.
 - Honour the cancellation token. A connector that throws only fails its own source.
 
 ## Safety

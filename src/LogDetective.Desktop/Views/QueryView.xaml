@@ -24,6 +24,7 @@
         <DockPanel Grid.Row="0" Margin="0,0,0,4">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button controls:Look.Icon="{x:Static controls:Icons.Search}" Content="Open in Log Explorer" Command="{Binding OpenInExplorerCommand}" ToolTip="Show the records of this result on the other pages"/>
+                <Button controls:Look.Icon="{x:Static controls:Icons.Shield}" Content="Log quality" Command="{Binding AnalyzeQualityCommand}" ToolTip="Check the log quality of the records of this result"/>
                 <Button controls:Look.Icon="{x:Static controls:Icons.Export}" Content="Export…" Command="{Binding ExportCommand}" ToolTip="Ctrl+E"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal">

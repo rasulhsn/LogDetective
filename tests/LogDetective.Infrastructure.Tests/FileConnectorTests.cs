@@ -119,6 +119,53 @@ public class FileConnectorTests : IDisposable
         Assert.Equal("bad input", entries[1].ExceptionMessage);
     }
 
+    [Theory]
+    [InlineData("2026-12-04 10:00:00,500 [main] WARN  c.e.OrderService - Stock is low", "WARN", "main", "c.e.OrderService", "Stock is low")]
+    [InlineData("2026-12-04 10:00:00.500 [http-nio-1] INFO started", "INFO", "http-nio-1", null, "started")]
+    [InlineData("2026-12-04 10:00:00.500 ERROR [http-nio-1] c.e.OrderService : Lookup failed", "ERROR", "http-nio-1", "c.e.OrderService", "Lookup failed")]
+    [InlineData("2026-12-04T10:00:00.500Z  INFO 4711 --- [shop] [           main] c.e.OrderService : Ready", "INFO", "main", "c.e.OrderService", "Ready")]
+    [InlineData("2026-12-04T10:00:00.500Z  INFO 4711 --- [main] o.s.b.w.e.tomcat.TomcatWebServer  : Tomcat started", "INFO", "main", "o.s.b.w.e.tomcat.TomcatWebServer", "Tomcat started")]
+    [InlineData("2026-12-04 10:00:00.500 info: Shop.Orders[17] Order accepted", "info", null, "Shop.Orders", "Order accepted")]
+    [InlineData("2026-12-04 10:00:00.500 [info] [cache] - miss", "info", null, null, "[cache] - miss")]
+    public async Task Reads_level_thread_and_logger_of_usual_layouts(string line, string level, string? thread, string? logger, string body)
+    {
+        var entry = Assert.Single(await ReadAll(Config(_dir.File("app.log", line + "\n"))));
+
+        Assert.Equal(level, entry.SeverityText);
+        Assert.Equal(body, entry.Body);
+        Assert.Equal(line, entry.RawRecord);
+        Assert.Equal(thread, entry.Attributes.GetValueOrDefault("thread"));
+        Assert.Equal(logger, entry.Attributes.GetValueOrDefault("logger"));
+        Assert.NotNull(entry.Timestamp);
+    }
+
+    [Fact]
+    public async Task Reads_the_message_of_the_dotnet_console_format()
+    {
+        var entries = await ReadAll(Config(_dir.File("console.log", """
+            info: Microsoft.Hosting.Lifetime[14]
+                  Now listening on: http://localhost:5000
+            fail: Shop.Orders[0]
+                  Order 7 could not be stored
+                  System.TimeoutException: Too slow
+                     at Shop.Orders.Store() in Orders.cs:line 3
+            """)));
+
+        Assert.Equal(["Now listening on: http://localhost:5000", "Order 7 could not be stored"], entries.Select(e => e.Body));
+        Assert.Equal(["Microsoft.Hosting.Lifetime", "Shop.Orders"], entries.Select(e => e.Attributes["logger"]));
+        Assert.Equal("14", entries[0].Attributes["event_id"]);
+        Assert.False(entries[1].Attributes.ContainsKey("event_id"));
+        Assert.Equal((LogSeverity.Error, "System.TimeoutException", "Too slow"), (entries[1].Severity, entries[1].ExceptionType, entries[1].ExceptionMessage));
+    }
+
+    [Fact]
+    public async Task Export_of_OpenTelemetry_is_not_taken_for_a_record()
+    {
+        var entry = Assert.Single(await ReadAll(Config(_dir.File("otel.json", """{"resourceLogs":[{"scopeLogs":[{"logRecords":[{"body":{"stringValue":"x"}}]}]}]}""" + "\n"))));
+        Assert.Equal(ParseProblem.OtherFormat, entry.ParseProblem);
+        Assert.Contains("OpenTelemetry (OTLP)", entry.ParseDiagnostic);
+    }
+
     [Fact]
     public async Task Parses_serilog_clef_and_keeps_malformed_lines()
     {

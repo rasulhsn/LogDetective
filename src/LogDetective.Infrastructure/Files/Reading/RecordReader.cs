@@ -89,7 +89,7 @@ internal sealed class RecordReader(ParserFactory parsers, FileConnectorOptions o
                     Body = $"JSON array could not be read beyond element {index}: {failure.Message}",
                     ObservedTimestamp = context.ObservedAt,
                     Resource = context.Resource,
-                    ParseDiagnostic = failure.Message,
+                    ParseDiagnostic = failure.Message, ParseProblem = ParseProblem.InvalidContent,
                 };
                 yield break;
             }

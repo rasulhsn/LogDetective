@@ -1,0 +1,208 @@
+<UserControl x:Class="LogDetective.Desktop.Views.Quality.QualityProfilesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:LogDetective.Desktop.Controls"
+             xmlns:charts="clr-namespace:LogDetective.Desktop.Controls.Charts"
+             xmlns:q="clr-namespace:LogDetective.Desktop.ViewModels.Quality"
+             xmlns:views="clr-namespace:LogDetective.Desktop.Views.Quality"
+             x:Name="Page">
+    <UserControl.Resources>
+        <Style x:Key="LinesBox" TargetType="TextBox" BasedOn="{StaticResource CodeBox}">
+            <Setter Property="AcceptsReturn" Value="True"/><Setter Property="MinHeight" Value="64"/><Setter Property="MaxHeight" Value="160"/><Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="230" MinWidth="170"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*" MinWidth="340"/></Grid.ColumnDefinitions>
+        <DockPanel>
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                <Button controls:Look.Icon="{x:Static controls:Icons.Add}" Content="New…" Command="{Binding CreateCommand}"/>
+                <Button controls:Look.Icon="{x:Static controls:Icons.Copy}" Content="Copy" Command="{Binding CopyCommand}" ToolTip="Create an own profile with these settings"/>
+                <Button controls:Look.Icon="{x:Static controls:Icons.Import}" Content="Import…" Command="{Binding ImportCommand}"/>
+                <Button controls:Look.Icon="{x:Static controls:Icons.Export}" Content="Export…" Command="{Binding ExportCommand}"/>
+            </WrapPanel>
+            <WrapPanel DockPanel.Dock="Bottom" Margin="0,4,0,0" ToolTip="How many masked example records the next analysis keeps for each finding. More examples need more memory.">
+                <TextBlock Text="Examples per finding" Style="{StaticResource FieldLabel}" Margin="2,0,4,0"/>
+                <ComboBox ItemsSource="{Binding EvidenceLimits}" SelectedItem="{Binding EvidenceLimit}" Width="66" AutomationProperties.Name="Examples per finding"/>
+            </WrapPanel>
+            <Border Style="{StaticResource PanelBorder}">
+                <ListBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding Selected}" BorderThickness="0" Background="Transparent" Margin="4" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Quality profiles">
+                    <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}"><Setter Property="AutomationProperties.Name" Value="{Binding Name}"/></Style></ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="4,2"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Remark}" Style="{StaticResource SmallNote}"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+        </DockPanel>
+        <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
+        <DockPanel Grid.Column="2">
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                <WrapPanel>
+                    <Button controls:Look.Icon="{x:Static controls:Icons.Play}" Content="Use this profile" Command="{Binding UseCommand}"/>
+                    <WrapPanel Visibility="{Binding Editor.IsEditable, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                        <Button controls:Look.Icon="{x:Static controls:Icons.Save}" Content="Save" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" IsEnabled="{Binding Editor.IsModified, FallbackValue=False}"/>
+                        <Button Content="Discard changes" Command="{Binding DiscardCommand}" IsEnabled="{Binding Editor.IsModified, FallbackValue=False}"/>
+                        <Button controls:Look.Icon="{x:Static controls:Icons.Reset}" Content="Restore defaults…" Command="{Binding RestoreCommand}"/>
+                        <Button controls:Look.Icon="{x:Static controls:Icons.Delete}" Content="Delete…" Command="{Binding DeleteCommand}"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding Message}" Style="{StaticResource MutedText}" VerticalAlignment="Center" Margin="8,0"/>
+                </WrapPanel>
+                <ItemsControl ItemsSource="{Binding Problems}" Style="{StaticResource ProblemList}"/>
+                <TextBlock Text="{Binding Editor.BasedOn, FallbackValue=''}" Style="{StaticResource OptionalNote}" Margin="4,2,0,0"/>
+            </StackPanel>
+            <TabControl x:Name="Tabs" SelectedIndex="{Binding Tab}" DataContext="{Binding}">
+                <TabItem Header="General">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel Margin="8" MaxWidth="820" HorizontalAlignment="Left" DataContext="{Binding Editor}" IsEnabled="{Binding IsEditable, FallbackValue=False}">
+                            <TextBlock Text="Name" Style="{StaticResource FormLabel}"/>
+                            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Name of the profile"/>
+                            <TextBlock Text="Description" Style="{StaticResource FormLabel}"/>
+                            <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AutomationProperties.Name="Description"/>
+                            <TextBlock Text="Weights of the categories" Style="{StaticResource PartTitle}"/>
+                            <TextBlock Text="Only the proportions matter. 0 leaves a category out." Style="{StaticResource SmallNote}"/>
+                            <ItemsControl ItemsSource="{Binding Weights}" Focusable="False">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate><DataTemplate><StackPanel Width="190" ToolTip="{Binding Standard}"><TextBlock Text="{Binding Name}" Style="{StaticResource FormLabel}"/><TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Width="70" HorizontalAlignment="Left" AutomationProperties.Name="{Binding Name}"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="Smallest number of records" Style="{StaticResource PartTitle}"/>
+                            <TextBox Text="{Binding MinimumSample, UpdateSourceTrigger=PropertyChanged}" Width="90" HorizontalAlignment="Left" AutomationProperties.Name="Smallest number of records"/>
+                            <TextBlock Text="A rule with fewer applicable records gives a finding, but does not count in the score." Style="{StaticResource SmallNote}"/>
+                            <CheckBox Content="Every record belongs to an operation" IsChecked="{Binding EveryRecordIsOperation}" Margin="2,10,0,2"/>
+                            <TextBlock Text="Off: identifiers are only expected where a record shows that it belongs to a request, a message or a job." Style="{StaticResource SmallNote}"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Rules">
+                    <Grid Margin="4" DataContext="{Binding Editor}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="200"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*" MinWidth="220"/></Grid.ColumnDefinitions>
+                        <DockPanel>
+                            <TextBox DockPanel.Dock="Top" Style="{StaticResource SearchBox}" Tag="Find a rule, a category, 'off' or 'changed'" Text="{Binding RuleFilter, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Find a rule"/>
+                            <ListBox x:Name="RuleList" ItemsSource="{Binding VisibleRules}" SelectedItem="{Binding SelectedRule}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" AutomationProperties.Name="Rules">
+                                <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="AutomationProperties.Name" Value="{Binding Name}"/></Style></ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel ToolTip="{Binding Name}">
+                                            <CheckBox IsChecked="{Binding IsEnabled}" IsEnabled="{Binding DataContext.IsEditable, RelativeSource={RelativeSource AncestorType=ListBox}}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding State}" Style="{StaticResource SmallNote}" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                        <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
+                        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <StackPanel Margin="4" Visibility="{Binding SelectedRule, Converter={StaticResource NullToVisibility}, FallbackValue=Collapsed}">
+                                <TextBlock Text="{Binding SelectedRule.Name}" Style="{StaticResource PanelTitle}"/>
+                                <TextBlock Style="{StaticResource SmallNote}"><Run Text="{Binding SelectedRule.Category, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding SelectedRule.Rule.Severity, Mode=OneWay}"/></TextBlock>
+                                <TextBlock Text="{Binding SelectedRule.Rule.Description}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                <TextBlock Text="{Binding SelectedRule.Rule.Applicability, StringFormat='Applies to: {0}'}" Style="{StaticResource SmallNote}" Margin="0,3,0,0"/>
+                                <StackPanel IsEnabled="{Binding IsEditable, FallbackValue=False}">
+                                    <TextBlock Text="Weight in its category" Style="{StaticResource FormLabel}"/>
+                                    <DockPanel><TextBox Text="{Binding SelectedRule.Weight, UpdateSourceTrigger=PropertyChanged}" Width="90" AutomationProperties.Name="Weight in its category"/><TextBlock Text="{Binding SelectedRule.WeightHint}" Style="{StaticResource FieldLabel}"/></DockPanel>
+                                    <ItemsControl ItemsSource="{Binding SelectedRule.Settings}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel ToolTip="{Binding Tip}">
+                                                    <TextBlock Text="{Binding Setting.Name}" Style="{StaticResource FormLabel}"/>
+                                                    <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Setting.Unit}" Style="{StaticResource FieldLabel}"/><TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Setting.Name}"/></DockPanel>
+                                                    <TextBlock Text="{Binding Tip}" Style="{StaticResource SmallNote}"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button Content="Defaults of this rule" Command="{Binding SelectedRule.ResetCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </TabItem>
+                <TabItem Header="Fields and levels">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel Margin="8" MaxWidth="820" HorizontalAlignment="Left" DataContext="{Binding Editor}" IsEnabled="{Binding IsEditable, FallbackValue=False}">
+                            <TextBlock Text="Fields that records should have" Style="{StaticResource PartTitle}" Margin="0,0,0,3"/>
+                            <TextBlock Style="{StaticResource SmallNote}"><Run Text="A known name covers all its spellings: "/><Run Text="{Binding FieldNames, Mode=OneWay, FallbackValue=''}"/><Run Text=". Any other name is searched as it is written."/></TextBlock>
+                            <ItemsControl ItemsSource="{Binding ExpectedFields}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" controls:Look.Icon="{x:Static controls:Icons.Close}" Command="{Binding DeleteCommand}" ToolTip="Remove" AutomationProperties.Name="Remove"/>
+                                            <TextBox DockPanel.Dock="Right" Text="{Binding Service, UpdateSourceTrigger=PropertyChanged}" Tag="every service" Width="150" AutomationProperties.Name="Only for this service"/>
+                                            <ComboBox DockPanel.Dock="Right" ItemsSource="{x:Static q:ExpectedFieldRow.Types}" SelectedItem="{Binding Type}" Width="100" AutomationProperties.Name="Type"/>
+                                            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Tag="name of the field" MinWidth="180" AutomationProperties.Name="Name of the field"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Style="{StaticResource AddButton}" controls:Look.Icon="{x:Static controls:Icons.Add}" Content="Field" Command="{Binding AddFieldCommand}"/>
+                            <TextBlock Text="More names for known fields" Style="{StaticResource PartTitle}"/>
+                            <TextBlock Text="One line each, for example: trace_id = x-trace, TraceKey" Style="{StaticResource SmallNote}"/>
+                            <TextBox Text="{Binding Aliases, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource LinesBox}" AutomationProperties.Name="More names for known fields"/>
+                            <TextBlock Text="Meaning of other level names" Style="{StaticResource PartTitle}"/>
+                            <TextBlock Style="{StaticResource SmallNote}"><Run Text="One line each, for example: SEVERE = Error. Possible levels: "/><Run Text="{Binding LevelNames, Mode=OneWay, FallbackValue=''}"/></TextBlock>
+                            <TextBox Text="{Binding Levels, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource LinesBox}" AutomationProperties.Name="Meaning of other level names"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Confidential values">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel Margin="8" MaxWidth="820" HorizontalAlignment="Left" DataContext="{Binding Editor}" IsEnabled="{Binding IsEditable, FallbackValue=False}">
+                            <TextBlock Text="Own patterns" Style="{StaticResource PartTitle}" Margin="0,0,0,3"/>
+                            <TextBlock Text="Regular expressions for values that only your systems have, for example contract numbers. They have a time limit." Style="{StaticResource SmallNote}"/>
+                            <ItemsControl ItemsSource="{Binding Patterns}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" controls:Look.Icon="{x:Static controls:Icons.Close}" Command="{Binding DeleteCommand}" ToolTip="Remove" AutomationProperties.Name="Remove"/>
+                                            <CheckBox DockPanel.Dock="Right" Content="personal" IsChecked="{Binding IsPersonal}" VerticalAlignment="Center" Margin="6,0" ToolTip="Identifies a person. Off: a credential or another secret."/>
+                                            <TextBox DockPanel.Dock="Left" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Tag="name" Width="150" AutomationProperties.Name="Name of the pattern"/>
+                                            <TextBox Text="{Binding Pattern, UpdateSourceTrigger=PropertyChanged}" Tag="pattern" FontFamily="{StaticResource MonoFont}" MinWidth="180" AutomationProperties.Name="Pattern"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Style="{StaticResource AddButton}" controls:Look.Icon="{x:Static controls:Icons.Add}" Content="Pattern" Command="{Binding AddPatternCommand}"/>
+                            <TextBlock Text="Fields with confidential values" Style="{StaticResource PartTitle}"/>
+                            <TextBlock Text="One name per line. Common names such as password are known." Style="{StaticResource SmallNote}"/>
+                            <TextBox Text="{Binding SensitiveFields, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource LinesBox}" AutomationProperties.Name="Fields with confidential values"/>
+                            <TextBlock Text="Fields that identify a person" Style="{StaticResource PartTitle}"/>
+                            <TextBox Text="{Binding PersonalFields, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource LinesBox}" AutomationProperties.Name="Fields that identify a person"/>
+                            <TextBlock Text="Fields that are not searched" Style="{StaticResource PartTitle}"/>
+                            <TextBox Text="{Binding UncheckedFields, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource LinesBox}" AutomationProperties.Name="Fields that are not searched"/>
+                            <TextBlock Text="Harmless values" Style="{StaticResource PartTitle}"/>
+                            <TextBlock Text="One pattern per line, for example for test accounts: ^test-.*@example\.com$" Style="{StaticResource SmallNote}"/>
+                            <TextBox Text="{Binding AllowedValues, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource LinesBox}" AutomationProperties.Name="Harmless values"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Exceptions">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel Margin="8" MaxWidth="820" HorizontalAlignment="Left" DataContext="{Binding Editor}" IsEnabled="{Binding IsEditable, FallbackValue=False}">
+                            <TextBlock Text="A rule is not applied to the service of an exception. Write down the reason, so that others understand it later." Style="{StaticResource SmallNote}" Margin="0,0,0,4"/>
+                            <ItemsControl ItemsSource="{Binding Exceptions}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" controls:Look.Icon="{x:Static controls:Icons.Close}" Command="{Binding DeleteCommand}" ToolTip="Remove" AutomationProperties.Name="Remove"/>
+                                            <TextBox DockPanel.Dock="Left" Text="{Binding RuleId, UpdateSourceTrigger=PropertyChanged}" Tag="rule, e.g. COR-001" Width="130" AutomationProperties.Name="Rule"/>
+                                            <TextBox DockPanel.Dock="Left" Text="{Binding Service, UpdateSourceTrigger=PropertyChanged}" Tag="service" Width="150" AutomationProperties.Name="Service"/>
+                                            <TextBox Text="{Binding Reason, UpdateSourceTrigger=PropertyChanged}" Tag="reason" MinWidth="200" AutomationProperties.Name="Reason"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Style="{StaticResource AddButton}" controls:Look.Icon="{x:Static controls:Icons.Add}" Content="Exception" Command="{Binding AddExceptionCommand}"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Words">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <StackPanel Margin="8" MaxWidth="820" HorizontalAlignment="Left" DataContext="{Binding Editor}" IsEnabled="{Binding IsEditable, FallbackValue=False}">
+                            <TextBlock Text="Patterns that say what a message means. Change them when your messages are not in English." Style="{StaticResource SmallNote}"/>
+                            <ItemsControl ItemsSource="{Binding Vocabulary}" Focusable="False">
+                                <ItemsControl.ItemTemplate><DataTemplate><StackPanel><TextBlock Text="{Binding Name}" Style="{StaticResource FormLabel}"/><TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource CodeBox}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Name}"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </DockPanel>
+    </Grid>
+</UserControl>

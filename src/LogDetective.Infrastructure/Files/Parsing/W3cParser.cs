@@ -95,6 +95,7 @@ public sealed class W3cParser : IRecordParser
             ParseDiagnostic = _fields.Length == 0 ? "The file has no #Fields line before this record."
                 : values.Length != _fields.Length ? $"Expected {_fields.Length} fields but found {values.Length}."
                 : hasTime ? null : "The record has no valid date and time.",
+            ParseProblem = _fields.Length == 0 || values.Length != _fields.Length ? ParseProblem.InvalidContent : hasTime ? ParseProblem.None : ParseProblem.UnreadTime,
         };
     }
 

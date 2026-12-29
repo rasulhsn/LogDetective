@@ -70,6 +70,24 @@ public sealed class SqliteDatabase
             PRIMARY KEY (host, port)
         );
         """,
+
+        // 3: saved results of the log quality analysis
+        """
+        CREATE TABLE quality_snapshots (
+            id            TEXT PRIMARY KEY,
+            workspace_id  TEXT NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,
+            name          TEXT NOT NULL,
+            saved_at      TEXT NOT NULL,
+            score         REAL NULL,
+            grade         INTEGER NOT NULL,
+            profile       TEXT NOT NULL,
+            scope         TEXT NOT NULL,
+            records       INTEGER NOT NULL,
+            format        INTEGER NOT NULL,
+            document      BLOB NOT NULL
+        );
+        CREATE INDEX ix_quality_snapshots_workspace ON quality_snapshots (workspace_id, saved_at DESC);
+        """,
     ];
 
     private readonly string _connectionString;

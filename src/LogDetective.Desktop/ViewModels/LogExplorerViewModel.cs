@@ -17,6 +17,7 @@ using LogDetective.Application.Sources;
 using LogDetective.Desktop.Converters;
 using LogDetective.Desktop.Navigation;
 using LogDetective.Desktop.Services;
+using LogDetective.Desktop.ViewModels.Quality;
 using LogDetective.Desktop.ViewModels.Remote;
 using LogDetective.Domain.Analysis;
 using LogDetective.Domain.Logs;
@@ -91,7 +92,11 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
     private readonly IDialogService _dialogs;
     private readonly NavigationService _navigation;
     private readonly RemoteStatusRows _remote;
+    private readonly LiveRecords _live;
     private readonly ILogger<LogExplorerViewModel> _logger;
+
+    /// <summary>Records of the current step of the tail for a listener.</summary>
+    private readonly List<LogEntry> _liveBatch = [];
 
     private CancellationTokenSource? _tailCts;
     private PauseGate? _tailGate;
@@ -107,6 +112,7 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
         IDialogService dialogs,
         NavigationService navigation,
         RemoteStatusRows remote,
+        LiveRecords live,
         ILogger<LogExplorerViewModel> logger)
     {
         _orchestrator = orchestrator;
@@ -119,6 +125,7 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
         _dialogs = dialogs;
         _navigation = navigation;
         _remote = remote;
+        _live = live;
         _logger = logger;
         selectedTimeRange = settings.Current.DefaultTimeRange;
     }
@@ -519,6 +526,13 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
                 }
 
                 ResultCount = Entries.Count;
+                if (_liveBatch.Count > 0)
+                {
+                    var batch = _liveBatch.ToArray();
+                    _liveBatch.Clear();
+                    await _live.PublishAsync(batch, token);
+                }
+
                 await UiDispatcher.YieldAsync();
             }
         }
@@ -527,6 +541,8 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
         }
         finally
         {
+            _liveBatch.Clear();
+            _live.Complete();
             IsTailing = false;
             IsTailPaused = false;
             SetStatus($"Tail stopped. {Entries.Count:N0} records in view.", StatusKind.Neutral);
@@ -539,6 +555,11 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
         {
             case TailRecord record when filter.Matches(record.Entry):
                 Entries.Add(_masker.Apply(record.Entry));
+                if (_live.IsWanted)
+                {
+                    _liveBatch.Add(record.Entry);
+                }
+
                 if (Status(sourceId) is { } row)
                 {
                     row.Records++;
@@ -673,6 +694,10 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
         ShowError = ShowCritical = true;
     }
 
+    /// <summary>A filter hides records. The period does not count, because a live tail has none.</summary>
+    public bool HasRecordFilter => !string.IsNullOrEmpty(SearchText) || !string.IsNullOrWhiteSpace(CorrelationValue) || OnlyMalformed ||
+                                   !(ShowTrace && ShowDebug && ShowInformation && ShowWarning && ShowError && ShowCritical && ShowUnknown);
+
     [RelayCommand]
     private void ResetFilters()
     {
@@ -780,6 +805,24 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
         }
     }
 
+    // ---- Log quality -------------------------------------------------------------------------------------------
+
+    /// <summary>Checks how useful the selected records are, or all shown records without a parameter.</summary>
+    [RelayCommand]
+    private Task AnalyzeQualityAsync(IList? selected)
+    {
+        var records = selected is null ? Entries.ToArray() : selected.OfType<LogEntry>().ToArray();
+        if (records.Length == 0)
+        {
+            SetStatus("There are no records to check.", StatusKind.Warning);
+            return Task.CompletedTask;
+        }
+
+        // A selection is complete by definition; all records of an unfinished search are not.
+        var limitation = selected is not null || _results.Accuracy == ResultAccuracy.ExactLocal ? null : _results.AccuracyReason ?? "The loaded records are not complete.";
+        return _navigation.NavigateTo<LogQualityViewModel>().AnalyzeAsync(records, selected is not null ? "Selected records" : "Records of the Log Explorer", limitation);
+    }
+
     // ---- Export ------------------------------------------------------------------------------------------------
 
     [RelayCommand]
@@ -799,7 +842,7 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
 
         if (_settings.Current.WarnBeforeSensitiveExport)
         {
-            var findings = await Task.Run(() => SensitiveDataDetector.Scan(records));
+            var findings = await Task.Run(() => SensitiveValueScanner.Default.CountRecords(records));
             if (findings.Count > 0)
             {
                 var list = string.Join(Environment.NewLine, findings.Select(f => $"  • {f.Key}: {f.Value:N0} record(s)"));

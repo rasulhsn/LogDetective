@@ -40,6 +40,8 @@
 <li><a href="#investigate">Investigate a request</a></li>
 <li><a href="#missing">Find what did not happen</a></li>
 <li><a href="#findings">Let the checks look</a></li>
+<li><a href="#clocks">Check the clocks</a></li>
+<li><a href="#quality">Improve the logs</a></li>
 <li><a href="#report">Write the report</a></li>
 <li><a href="#sources">Connect a source</a></li>
 <li><a href="#formats">Read your own format</a></li>
@@ -55,7 +57,7 @@
 <ul>
 <li>Drag files, a folder or an archive onto the window.</li>
 <li>Press <kbd>Ctrl</kbd>+<kbd>O</kbd> for files or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> for a folder.</li>
-<li>Press <kbd>Ctrl</kbd>+<kbd>4</kbd> and choose <b>Add source</b> for a <a href="#sources">database, log server or container</a>.</li>
+<li>Press <kbd>Ctrl</kbd>+<kbd>4</kbd> and choose <b>Add source</b> for a <a href="#sources">database, log server or container</a>, or <b>Add remote files…</b> for <a href="#remote">files on a server</a>.</li>
 </ul>
 <p>Each of them becomes a <b>source</b> in the side panel. The ticks decide which sources a search covers. Format, encoding and rotated files are detected.</p>
 <figure><a class="shot" href="assets/screenshots/quick-access.png"><img src="assets/screenshots/quick-access.png" width="2226" height="1291" alt="Quick access with a list of pages and commands" loading="lazy"></a><figcaption>Quick access: press Ctrl+K and type a few letters to reach any page or command.</figcaption></figure>
@@ -142,6 +144,30 @@ SEQUENCE BY correlation_id WITHIN 10s
 <p>Limits can be changed under <b>Checks</b>. Tick a finding to include it in the report.</p>
 <figure><a class="shot" href="assets/screenshots/findings.png"><img src="assets/screenshots/findings.png" width="2226" height="1291" alt="Findings" loading="lazy"></a><figcaption>Findings: each one shows its records and its basis.</figcaption></figure>
 
+<h2 id="clocks">Check the clocks</h2>
+<p>When the clocks of two machines differ, an answer can seem to come before its question. Press <kbd>Ctrl</kbd>+<kbd>L</kbd> after a search over at least two services.</p>
+<ol>
+<li>The table shows how far each clock is apart from the reference, the possible range, and how strong the evidence is.</li>
+<li>Select a clock. One transaction is shown with its original and its corrected times.</li>
+<li>If you agree, choose <b>Use suggestion</b> or enter your own value and choose <b>Apply</b>.</li>
+</ol>
+<p>Investigate then uses the corrected times. The records, the Log Explorer and exports keep the original ones. Only records with a stated relationship are compared; without one, no offset is claimed.</p>
+<figure><a class="shot" href="assets/screenshots/clock-analysis.png"><img src="assets/screenshots/clock-analysis.png" width="2226" height="1291" alt="Clock Analysis" loading="lazy"></a><figcaption>Clock Analysis: offsets with range and evidence.</figcaption></figure>
+<p><a href="https://github.com/rasulhsn/LogDetective/blob/main/docs/clock-analysis.md">How an offset is calculated, and its limits</a></p>
+
+<h2 id="quality">Improve the logs</h2>
+<p>Findings are problems of your system. <b>Log Quality</b> looks for problems of its logs, so that they are enough the next time something goes wrong.</p>
+<ol>
+<li>Press <kbd>Ctrl</kbd>+<kbd>Q</kbd>, choose a profile such as <i>HTTP/API Services</i>, and press <b>Analyze</b>.</li>
+<li>Start with the category that loses the most points. Click it to see its findings.</li>
+<li>A finding says why it matters and how to improve it. <b>Open records</b> shows the original records.</li>
+<li>Change the logging, analyze new logs, and choose <b>Compare</b>.</li>
+</ol>
+<figure><a class="shot" href="assets/screenshots/log-quality.png"><img src="assets/screenshots/log-quality.png" width="2226" height="1291" alt="Overview of the log quality" loading="lazy"></a><figcaption>The overview: score, coverage, and what to improve first.</figcaption></figure>
+<figure><a class="shot" href="assets/screenshots/log-quality-findings.png"><img src="assets/screenshots/log-quality-findings.png" width="2226" height="1291" alt="A finding with its evidence" loading="lazy"></a><figcaption>A finding with its advice and masked examples.</figcaption></figure>
+<div class="note"><p>The score is a calculated aid with limits that we chose, not a certificate. Confidential values are always masked on this page and never tried out.</p></div>
+<p><a href="https://github.com/rasulhsn/LogDetective/blob/main/docs/log-quality.md">The formula, profiles and limits</a> · <a href="https://github.com/rasulhsn/LogDetective/blob/main/docs/quality-rules.md">All 112 rules</a></p>
+
 <h2 id="report">Write the report</h2>
 <ol>
 <li>Tick what matters on the Findings page, and select the transaction under Investigate.</li>
@@ -154,6 +180,15 @@ SEQUENCE BY correlation_id WITHIN 10s
 <h2 id="sources">Connect a source</h2>
 <p>Open <b>Sources</b> (<kbd>Ctrl</kbd>+<kbd>4</kbd>), choose <b>Add source</b>, fill in the form, press <b>Test connection</b> and <b>Save</b>. <b>Browse…</b> lists the tables, indexes, labels, containers or channels of the server.</p>
 <figure><a class="shot" href="assets/screenshots/sources.png"><img src="assets/screenshots/sources.png" width="2226" height="1291" alt="Form for a PostgreSQL source" loading="lazy"></a><figcaption>The form for a PostgreSQL source.</figcaption></figure>
+<h3 id="remote">Files on a server over SSH/SFTP</h3>
+<ol>
+<li>Choose <b>Add remote files…</b> and enter the host name, the port and the user name.</li>
+<li>Choose a password, a private key or an SSH agent.</li>
+<li>Compare the fingerprint of the server with the one its administrator gives you, then confirm it. Your password is not sent before that.</li>
+<li>Tick files or directories, and choose how much is read. The end of a large file needs only a small transfer.</li>
+</ol>
+<figure><a class="shot" href="assets/screenshots/remote-files.png"><img src="assets/screenshots/remote-files.png" width="1656" height="1081" alt="Remote file explorer" loading="lazy"></a><figcaption>Choosing files on a server. The preview shows the end of the selected file.</figcaption></figure>
+<p>If the key of a server changes later, the connection stops until you have checked it. No command is run on the server and nothing is written there. <a href="https://github.com/rasulhsn/LogDetective/blob/main/docs/remote-files.md">All details</a></p>
 <h3>SQL Server and PostgreSQL</h3>
 <p>Choose a table or view, or write one <code>SELECT</code>. Press <b>Load columns</b>, check which column is the time, the level and the message, and confirm the mapping. Searches start only after that.</p>
 <h3>Grafana Loki</h3>
@@ -209,6 +244,7 @@ at Shop.Pay()
 <tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>7</kbd></td><td>Log Explorer, Error Analysis, Correlation, Sources, Analytics, Compare, Notes</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>8</kbd>, <kbd>Ctrl</kbd>+<kbd>9</kbd>, <kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>Query, Patterns, Definitions</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>I</kbd>, <kbd>Ctrl</kbd>+<kbd>J</kbd>, <kbd>Ctrl</kbd>+<kbd>R</kbd></td><td>Investigate, Findings, Report</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>L</kbd>, <kbd>Ctrl</kbd>+<kbd>Q</kbd></td><td>Clock Analysis, Log Quality</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd>, <kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Run, save (Query and Patterns)</td></tr>
 </tbody></table></div>
 
@@ -218,6 +254,8 @@ at Shop.Pay()
 <tr><td>Records have no time or level</td><td>Choose the format of the source yourself, or describe it</td></tr>
 <tr><td>Times are off by some hours</td><td>Set the time zone of the source</td></tr>
 <tr><td>Investigate shows no transactions</td><td>The records share no identifier. Add a correlation rule under <b>Definitions</b></td></tr>
+<tr><td>The key of a server has changed</td><td>Ask its administrator before you trust the new one. The server may have been installed again, or somebody is between you and it</td></tr>
+<tr><td>Log Quality shows <i>Insufficient data</i></td><td>The reason is next to it: too few records, an unknown format, or too few checks that were possible</td></tr>
 <tr><td>The application does not start</td><td>Start it with <code>LogDetective.exe --no-plugins</code></td></tr>
 </tbody></table></div>
 <p><a href="https://github.com/rasulhsn/LogDetective/blob/main/docs/troubleshooting.md">More problems and solutions</a></p>

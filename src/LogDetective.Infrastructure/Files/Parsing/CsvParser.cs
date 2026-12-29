@@ -98,6 +98,7 @@ public sealed class CsvParser : IRecordParser
 
         DateTimeOffset? timestamp = null;
         string? diagnostic = null;
+        var problem = ParseProblem.None;
         if (Get("Timestamp") is { } tsText)
         {
             if (TimestampParser.TryParse(tsText, context.AssumeUtcForUnzoned, out var ts))
@@ -107,12 +108,14 @@ public sealed class CsvParser : IRecordParser
             else
             {
                 diagnostic = $"Timestamp '{tsText}' could not be parsed.";
+                problem = ParseProblem.UnreadTime;
             }
         }
 
         if (fields.Count != _header.Length)
         {
             diagnostic = $"Expected {_header.Length} columns but found {fields.Count}.";
+            problem = ParseProblem.InvalidContent;
         }
 
         var attributes = new Dictionary<string, object?>(StringComparer.Ordinal);
@@ -151,7 +154,7 @@ public sealed class CsvParser : IRecordParser
             Resource = context.Resource,
             Attributes = attributes.Count == 0 ? LogEntry.EmptyFields : attributes,
             RawRecord = raw,
-            ParseDiagnostic = diagnostic,
+            ParseDiagnostic = diagnostic, ParseProblem = problem,
         };
     }
 

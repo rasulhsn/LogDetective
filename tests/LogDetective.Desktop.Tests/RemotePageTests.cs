@@ -361,7 +361,7 @@ public class RemotePageTests(UiHost ui)
             await wizard.Explorer.ToggleFavouriteCommand.ExecuteAsync(null);
             await ui.DrawAsync("remote-light-4", window);
             wizard.Explorer.Selected = wizard.Explorer.Entries[0];
-            await UntilAsync(() => wizard.Explorer.Preview?.Text is not null, "a preview");
+            await UntilAsync(() => wizard.Explorer.Preview?.Text is not null, "a preview", () => $"{wizard.Explorer.Selected?.Name}, loading {wizard.Explorer.IsPreviewLoading}, {wizard.Explorer.Preview?.Note}");
             await ui.DrawAsync("remote-light-4", window);
             server.Files.Write("/var/log/app/old.log.gz", new byte[2_000_000]);
             await wizard.NextCommand.ExecuteAsync(null);

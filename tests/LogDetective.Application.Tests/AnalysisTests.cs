@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using LogDetective.Application.Masking;
 using LogDetective.Application.Common;
 using LogDetective.Application.Correlation;
 using LogDetective.Application.ErrorAnalysis;
@@ -173,17 +174,17 @@ public class SensitiveDataDetectorTests
     [Fact]
     public void Finds_common_secrets()
     {
-        var findings = SensitiveDataDetector.Scan(
+        var findings = SensitiveValueScanner.Default.CountRecords(
         [
             TestData.Entry("login password=hunter2 ok"),
             TestData.Entry("Authorization: Bearer abcdefghijklmnop123"),
-            TestData.Entry("contact jane.doe@example.com"),
+            TestData.Entry("contact jane.doe@contoso.com"),
             TestData.Entry("card 4111 1111 1111 1111"),
             TestData.Entry("nothing to see"),
         ]);
 
         Assert.Equal(1, findings["Password"]);
-        Assert.Equal(1, findings["Bearer token"]);
+        Assert.Equal(1, findings["Authorization header"]);
         Assert.Equal(1, findings["E-mail address"]);
         Assert.Equal(1, findings["Payment card number"]);
     }

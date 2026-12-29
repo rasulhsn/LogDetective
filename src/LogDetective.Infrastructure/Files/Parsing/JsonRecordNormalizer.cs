@@ -28,7 +28,7 @@ public static partial class JsonRecordNormalizer
                 RawRecord = raw,
                 ObservedTimestamp = context.ObservedAt,
                 Resource = context.Resource,
-                ParseDiagnostic = $"Expected a JSON object but found {root.ValueKind}.",
+                ParseDiagnostic = $"Expected a JSON object but found {root.ValueKind}.", ParseProblem = ParseProblem.OtherFormat,
             };
         }
 
@@ -141,7 +141,7 @@ public static partial class JsonRecordNormalizer
             Resource = context.Resource,
             Attributes = attributes.Count == 0 ? LogEntry.EmptyFields : attributes,
             RawRecord = raw,
-            ParseDiagnostic = diagnostic,
+            ParseDiagnostic = diagnostic, ParseProblem = diagnostic is null ? ParseProblem.None : ParseProblem.UnreadTime,
         };
     }
 

@@ -169,6 +169,7 @@
                     <Button Content="Clear" Command="{Binding ClearViewCommand}" Padding="9,3"/>
                 </StackPanel>
                 <Button controls:Look.Icon="{x:Static controls:Icons.Save}" Content="Save query…" Command="{Binding SaveQueryCommand}" Padding="9,3"/>
+                <Button controls:Look.Icon="{x:Static controls:Icons.Shield}" Content="Log quality" Command="{Binding AnalyzeQualityCommand}" Padding="9,3" ToolTip="Check the log quality of the shown records"/>
                 <Button controls:Look.Icon="{x:Static controls:Icons.Export}" Content="Export…" Command="{Binding ExportAllCommand}" Padding="9,3" ToolTip="Export all results (Ctrl+E)"/>
             </StackPanel>
             <WrapPanel DockPanel.Dock="Left">
@@ -264,6 +265,8 @@
                     <MenuItem Header="Find related records" Command="{Binding FindRelatedCommand}"/>
                     <MenuItem Header="Bookmark record" Command="{Binding BookmarkRecordCommand}"/>
                     <Separator/>
+                    <MenuItem Header="Check the log quality of the selected records" Command="{Binding AnalyzeQualityCommand}"
+                              CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
                     <MenuItem Header="Export selected records…" Command="{Binding ExportSelectedCommand}"
                               CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
                 </ContextMenu>

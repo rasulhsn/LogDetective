@@ -42,7 +42,8 @@ WHERE count >= 3
 
 ## Your first plugin
 
-A plugin is a .NET 10 class library. It can add **connectors** (sources), **parsers** (file formats) and **detectors** (checks).
+A plugin is a .NET 10 class library. It can add **connectors** (sources), **parsers** (file formats), **detectors** (checks) and
+**quality rules** (checks of how well the logs are written).
 The repository contains a complete one with one of each: [samples/Sample.Plugin](../samples/Sample.Plugin). All C# examples
 below come from it.
 
@@ -81,7 +82,7 @@ public sealed class SamplePlugin : ILogDetectivePlugin
 
     public string Name => "Sample plugin";
 
-    public string Description => "Reads logfmt files, lists the processes of this computer and checks for missing heartbeats.";
+    public string Description => "Reads logfmt files, lists the processes of this computer, checks for missing heartbeats and for SQL in messages.";
 
     public int ContractVersion => PluginContract.Version;
 
@@ -90,6 +91,7 @@ public sealed class SamplePlugin : ILogDetectivePlugin
         registry.AddParsers(new LogfmtParserProvider());
         registry.AddConnector(new ProcessConnector());
         registry.AddDetector(new HeartbeatDetector());
+        registry.AddQualityRule(SqlTextRule.Create());
     }
 }
 ```
@@ -223,6 +225,40 @@ Implement `IDetector`. The settings appear on the page without further work:
 - The same records must always give the same findings: no random numbers, no current time.
 - State the basis honestly: `Observed` only for what the records say directly, otherwise the statistical or suspected one.
 - Attach the records as evidence, so the user can check the finding.
+
+## A rule for the log quality analysis
+
+A detector looks for problems of a system. A quality rule looks for problems of its *logs*, and its result counts in the score.
+A rule consists of its description and one function:
+
+<!-- samples/Sample.Plugin/SqlTextRule.cs -->
+```csharp
+    public static ILogQualityRule Create() => QualityRule.ForRecords(
+        new QualityRuleInfo
+        {
+            Id = SamplePlugin.Id + ".sql-text",
+            Title = "SQL statement in the message",
+            Description = "Messages that begin with a complete SQL statement.",
+            Category = QualityCategory.Noise,
+            Severity = QualitySeverity.Low,
+            Applicability = "Records with a message.",
+            Impact = "Every statement becomes its own message, so equal events cannot be counted together.",
+            Recommendation = "Write the name of the query and its duration, and the statement only at Debug level.",
+            Verification = "The share of messages that begin with a statement is counted again.",
+            Limit = 20,
+        },
+        record => record.Entry.Body is not { Length: > 0 } message
+            ? RuleVerdict.NotApplicable
+            : RuleVerdict.Of(!Beginnings.Any(b => message.StartsWith(b, StringComparison.OrdinalIgnoreCase)), "SQL statement"));
+```
+
+- `RuleVerdict.NotApplicable` means that the rule is not about a record; such records do not count. Use
+  `RuleVerdict.Unknown` when a record belongs to the rule but does not contain what is needed to judge it.
+- The function runs on several threads at once and may depend only on the record.
+- `Limit` is the affected share, in percent, from which on the rule scores 0. Users can change it in a profile.
+- The note (`"SQL statement"`) is shown with the finding. Never put values of the record into it.
+- For rules that compare records with each other, implement `ILogQualityRule` and use `JudgeInOrder`, `Share` and `Finish` of
+  the context. The built-in rules in `src/LogDetective.Application/Quality/Rules` use the same contracts.
 
 ## A connector inside the application
 

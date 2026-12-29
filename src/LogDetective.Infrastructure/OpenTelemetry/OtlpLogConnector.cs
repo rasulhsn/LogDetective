@@ -239,6 +239,6 @@ public sealed class OtlpLogConnector(TimeProvider time) : ILiveTailConnector, IC
 
         // Kept as a record, so damaged data is visible instead of silently missing.
         var shown = text.Length > 10_000 ? text[..10_000] : text;
-        return [new LogEntry { RecordId = id, SourceId = sourceId, Body = shown, RawRecord = shown, ObservedTimestamp = time.GetUtcNow(), Resource = origin, ParseDiagnostic = problem }];
+        return [new LogEntry { RecordId = id, SourceId = sourceId, Body = shown, RawRecord = shown, ObservedTimestamp = time.GetUtcNow(), Resource = origin, ParseDiagnostic = problem, ParseProblem = ParseProblem.InvalidContent }];
     }
 }

@@ -58,7 +58,10 @@ Do one of these:
 
 - drag files, a folder or an archive onto the window;
 - press **Ctrl+O** for files or **Ctrl+Shift+O** for a folder;
-- open **Sources** (**Ctrl+4**) and choose **Add source** for a database, a log server, containers or the Windows Event Log.
+- open **Sources** (**Ctrl+4**) and choose **Add source** for a database, a log server, containers or the Windows Event Log;
+- choose **Add remote files…** on the same page for log files on a server that you reach over SSH. You need its address, a user
+  name, and a password or key. The first time, compare the fingerprint of the server before you trust it; see
+  [remote files](remote-files.md#verify-the-server).
 
 The format, the encoding and rotated files are detected. If the result looks wrong, see [formats.md](formats.md).
 
@@ -76,10 +79,14 @@ The format, the encoding and rotated files are detected. If the result looks wro
 | Which errors are there, and since when? | **Error Analysis** (Ctrl+2) |
 | What did this request do, and where was the time lost? | **Investigate** (Ctrl+I) |
 | Is anything else unusual? | **Findings** (Ctrl+J) |
+| Why does an answer come before its question? | **Clock Analysis** (Ctrl+L) |
 | Which orders never got an answer? | **Patterns** (Ctrl+9) or an LDQL `SEQUENCE` query |
 
 These pages work on the records that the last search loaded. Reset the filters before you open them, so that they see the
 whole picture.
+
+Did something you needed not appear in the logs? **Log Quality** (Ctrl+Q) reads the ticked sources itself and shows what to
+improve before the next incident; see [Log quality](log-quality.md).
 
 ## 6. Keep the result
 

@@ -15,7 +15,7 @@ namespace LogDetective.Desktop.Tests;
 public class ClockPageTests(UiHost ui)
 {
     /// <summary>Moves every time of one service, as a wrong clock would.</summary>
-    private static LogEntry Shift(LogEntry entry, string service, TimeSpan by) => entry.ServiceName != service ? entry : entry with
+    internal static LogEntry Shift(LogEntry entry, string service, TimeSpan by) => entry.ServiceName != service ? entry : entry with
     {
         Timestamp = entry.Timestamp + by,
         Attributes = entry.Attributes.ToDictionary(a => a.Key, a => a.Key.EndsWith("_unix_nano", StringComparison.Ordinal) && a.Value is long nano ? nano + (by.Ticks * 100) : a.Value),

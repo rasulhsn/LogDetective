@@ -136,7 +136,13 @@ public static class ReportBuilder
             }
         }
 
-        return new Report(Masked(content.Title), now, blocks.Select(Mask).ToList());
+        return Masked(content.Title, blocks, masker, now);
+    }
+
+    /// <summary>Masks every text of a report in one place, whatever it came from.</summary>
+    internal static Report Masked(string title, IEnumerable<ReportBlock> blocks, SensitiveDataMasker masker, DateTimeOffset now)
+    {
+        return new Report(Masked(title), now, blocks.Select(Mask).ToList());
 
         string Masked(string text) => masker.Apply(text) ?? string.Empty;
 

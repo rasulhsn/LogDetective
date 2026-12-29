@@ -15,12 +15,19 @@ public sealed partial class SensitiveDataMasker
 {
     public const string Mask = "***";
 
+    private static readonly HashSet<SensitiveKind> SessionKinds =
+        [SensitiveKinds.Session, SensitiveKinds.Authorization, SensitiveKinds.UrlParameter, SensitiveKinds.ConnectionString, SensitiveKinds.ApiKey];
+
+    private static readonly HashSet<SensitiveKind> PersonalKinds = [SensitiveKinds.Phone, SensitiveKinds.PersonalId];
+
     private static readonly (MaskingRule Rule, Func<string, string> Apply)[] BuiltIn =
     [
         (new("secrets", "Passwords, tokens, API keys and connection strings"), SensitiveDataDetector.Mask),
         (new("email", "E-mail addresses"), text => EmailRegex().Replace(text, Mask + "@" + Mask)),
         (new("card", "Payment card numbers"), text => SensitiveDataDetector.MaskCardNumbers(text, Mask)),
         (new("private-key", "Private keys and AWS access keys"), text => KeyRegex().Replace(text, Mask)),
+        (new("session", "Session IDs, cookies, authorization headers and secrets in URLs"), text => SensitiveValueScanner.Default.Hide(text, SessionKinds)),
+        (new("personal", "Phone numbers and personal identifiers"), text => SensitiveValueScanner.Default.Hide(text, PersonalKinds)),
     ];
 
     private volatile Compiled _compiled = Compile(new MaskingOptions());
@@ -28,6 +35,17 @@ public sealed partial class SensitiveDataMasker
     public static IReadOnlyList<MaskingRule> BuiltInRules { get; } = BuiltIn.Select(r => r.Rule).ToList();
 
     public bool IsEnabled => _compiled.IsEnabled;
+
+    /// <summary>
+    /// A masker with the user's fields and patterns that always hides everything it knows, for results that must not hold
+    /// a secret whatever the setting is.
+    /// </summary>
+    public SensitiveDataMasker AlwaysOn()
+    {
+        var result = new SensitiveDataMasker();
+        result.Configure(_compiled.Options with { IsEnabled = true, DisabledRules = [] });
+        return result;
+    }
 
     /// <summary>Applies new preferences. Invalid custom patterns are rejected.</summary>
     /// <exception cref="ArgumentException">A custom pattern is not valid.</exception>
@@ -69,7 +87,7 @@ public sealed partial class SensitiveDataMasker
     }
 
     private static Compiled Compile(MaskingOptions options) => new(
-        options.IsEnabled,
+        options,
         BuiltIn.Where(r => !options.DisabledRules.Contains(r.Rule.Id)).Select(r => r.Apply).ToList(),
         options.CustomRules.Select(r => SafeRegex.Create(r.Pattern, ignoreCase: true)).ToList(),
         BuildFieldPattern(options.SensitiveFields),
@@ -86,8 +104,17 @@ public sealed partial class SensitiveDataMasker
     }
 
     private sealed record Compiled(
-        bool IsEnabled, IReadOnlyList<Func<string, string>> BuiltIn, IReadOnlyList<SafeRegex> Custom, Regex? Fields, HashSet<string> SensitiveFields)
+        MaskingOptions Options, IReadOnlyList<Func<string, string>> BuiltIn, IReadOnlyList<SafeRegex> Custom, Regex? Fields, HashSet<string> SensitiveFields)
     {
+        public bool IsEnabled => Options.IsEnabled;
+
+        private readonly bool _hidesSessions = !Options.DisabledRules.Contains("session");
+        private readonly bool _hidesPersons = !Options.DisabledRules.Contains("personal");
+
+        /// <summary>A field on its own does not show the name that makes its value confidential.</summary>
+        private bool IsHidden(string name) => SensitiveFields.Contains(name) ||
+            ((_hidesSessions || _hidesPersons) && SensitiveValueScanner.Default.KindOfField(name) is { } kind && ((_hidesSessions && SessionKinds.Contains(kind)) || (_hidesPersons && PersonalKinds.Contains(kind))));
+
         public string MaskText(string text)
         {
             foreach (var rule in BuiltIn)
@@ -106,7 +133,7 @@ public sealed partial class SensitiveDataMasker
         public object? MaskValue(object? value, string? name) => value switch
         {
             null => null,
-            _ when name is not null && SensitiveFields.Contains(name) => Mask,
+            _ when name is not null && IsHidden(name) => Mask,
             string text => MaskText(text),
             IReadOnlyDictionary<string, object?> map => MaskMap(map),
             IReadOnlyList<object?> list => list.Select(v => MaskValue(v, null)).ToList(),

@@ -40,6 +40,7 @@
 <li><a href="#connector">Add a source</a></li>
 <li><a href="#parser">Add a file format</a></li>
 <li><a href="#detector">Add a check</a></li>
+<li><a href="#quality-rule">Add a log quality rule</a></li>
 <li><a href="#inside">Contribute to the application</a></li>
 </ol></details></aside>
 <article>
@@ -99,7 +100,7 @@ WHERE count &gt;= 3</code></pre></div>
 
     public string Name =&gt; "Sample plugin";
 
-    public string Description =&gt; "Reads logfmt files, lists the processes of this computer and checks for missing heartbeats.";
+    public string Description =&gt; "Reads logfmt files, lists the processes of this computer, checks for missing heartbeats and for SQL in messages.";
 
     public int ContractVersion =&gt; PluginContract.Version;
 
@@ -108,6 +109,7 @@ WHERE count &gt;= 3</code></pre></div>
         registry.AddParsers(new LogfmtParserProvider());
         registry.AddConnector(new ProcessConnector());
         registry.AddDetector(new HeartbeatDetector());
+        registry.AddQualityRule(SqlTextRule.Create());
     }
 }</code></pre></div>
 <p>The id is the name of the plugin's folder and contains a dot. Everything the plugin adds has an id that begins with it.</p>
@@ -177,6 +179,31 @@ Copy-Item samples\Sample.Plugin\bin\Release\net10.0\Sample.Plugin.dll $target</c
 <ul>
 <li>The same records must always give the same findings.</li>
 <li>Say honestly whether it is observed, statistical or suspected.</li>
+</ul>
+
+<h2 id="quality-rule">Add a log quality rule</h2>
+<p>A check on the Findings page looks for problems of a system. A quality rule looks for problems of its logs, and its result counts in the score. It consists of a description and one function:</p>
+<div class="code"><pre tabindex="0"><code class="csharp">public static ILogQualityRule Create() =&gt; QualityRule.ForRecords(
+    new QualityRuleInfo
+    {
+        Id = SamplePlugin.Id + ".sql-text",
+        Title = "SQL statement in the message",
+        Description = "Messages that begin with a complete SQL statement.",
+        Category = QualityCategory.Noise,
+        Severity = QualitySeverity.Low,
+        Applicability = "Records with a message.",
+        Impact = "Every statement becomes its own message, so equal events cannot be counted together.",
+        Recommendation = "Write the name of the query and its duration, and the statement only at Debug level.",
+        Verification = "The share of messages that begin with a statement is counted again.",
+        Limit = 20,
+    },
+    record =&gt; record.Entry.Body is not { Length: &gt; 0 } message
+        ? RuleVerdict.NotApplicable
+        : RuleVerdict.Of(!Beginnings.Any(b =&gt; message.StartsWith(b, StringComparison.OrdinalIgnoreCase)), "SQL statement"));</code></pre></div>
+<ul>
+<li>Return <code>NotApplicable</code> when the rule is not about a record. Such records do not count.</li>
+<li>The function runs on several threads at once and may depend only on the record.</li>
+<li>Never put values of a record into the note. It is shown with the finding.</li>
 </ul>
 
 <h2 id="inside">Contribute to the application</h2>

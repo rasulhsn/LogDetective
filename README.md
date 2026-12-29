@@ -65,6 +65,7 @@ It runs entirely on your computer. Sources are only ever **read**, nothing is up
 - **Grafana Loki** (stream selector, label discovery, WebSocket live tail) and **Elasticsearch / OpenSearch** (index discovery, point-in-time paging). Log Detective builds the queries for you.
 - **Docker** container logs from the local engine, with stdout/stderr, multi-line joining and live tail.
 - **Kubernetes** pod logs and **OpenTelemetry** logs and traces, from OTLP files or live from programs on your computer.
+- **Files on a server over SSH/SFTP**, with a password, a private key or an SSH agent. Only the needed part of a large file is transferred, and a live tail survives rotation and lost connections. An unknown or changed server key always stops the connection.
 - **Windows Event Log** channels, filtered by level, event ID, provider, computer and audit result, with live tail.
 - Every remote search is re-checked locally, so a search means the same thing for every source. With no time range, remote sources search the last 24 hours instead of scanning everything.
 - **Plugins** can add sources, formats and checks. None runs before you have allowed it.
@@ -91,6 +92,11 @@ WHERE level >= "Error"
 GROUP BY service, error_pattern AGGREGATE max(timestamp) AS latest
 ORDER BY count DESC
 ```
+
+**Trust the order, and improve the logs**
+- **Clock Analysis** estimates how far the clocks of your services are apart, with a range and the strength of the evidence, and can correct the timeline. The records keep their original times. See [how it works](docs/clock-analysis.md).
+- **Log Quality** judges the logs themselves with 112 rules: missing identifiers, errors without a stack trace, secrets in clear text, noise, and what you would miss in an investigation. The [formula](docs/log-quality.md#how-the-score-is-calculated) is documented, and every lost point leads to the records behind it.
+- Ten **quality profiles** for APIs, microservices, workers, event-driven and legacy systems, and your own. Save results and **compare** them before and after a change.
 
 **Look closer**
 - **Live tail** follows a file as it is written. It detects rotation and truncation, and pausing never loses lines.
@@ -140,6 +146,14 @@ ORDER BY count DESC
   <tr>
     <td align="center"><sub>Error Analysis: deterministic grouping, trend and related IDs</sub></td>
     <td align="center"><sub>Correlation Explorer: one request across all sources</sub></td>
+  </tr>
+  <tr>
+    <td><img alt="Log Quality" src="docs/assets/screenshots/log-quality.png"></td>
+    <td><img alt="Clock Analysis" src="docs/assets/screenshots/clock-analysis.png"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Log Quality: how good the logs are, and what to improve first</sub></td>
+    <td align="center"><sub>Clock Analysis: which clock is wrong, and how sure that is</sub></td>
   </tr>
 </table>
 
@@ -202,6 +216,8 @@ To change how a source is read, open the **Sources** page (Ctrl+4). There you ca
 - include or exclude rotated files;
 - press **Test** to see what was detected.
 
+For log files on a server, choose **Add remote files…**. A wizard asks for the connection, shows the fingerprint of the server for you to check, and lets you tick files in an explorer with a preview. See [remote files](docs/remote-files.md).
+
 To connect to a database, Loki, Elasticsearch, Docker, Kubernetes, OpenTelemetry or the Windows Event Log, use **+ Add source** on the same page. Fill in the connection, use **Browse…** to pick tables, indices, labels, containers or channels from the server, then **Test connection** and **Save**. For databases, press **Load columns**, check the suggested mapping and confirm it. Use an account with read-only permissions: Log Detective never writes, but that is the real protection.
 
 ### 2. Search
@@ -223,6 +239,8 @@ The pages for analysis work on the records that your last search loaded.
 
 - **Investigate** (Ctrl+I) shows the transactions. Select one on the left, then switch between the views. Press *Play* to replay the events.
 - **Findings** (Ctrl+J) lists what the checks found, with the records behind it. Tick a finding to put it in the report.
+- **Clock Analysis** (Ctrl+L) compares the clocks of the services.
+- **Log Quality** (Ctrl+Q) judges the logs themselves. It can also read the ticked sources directly.
 - **Error Analysis** (Ctrl+2) groups the errors. Select a group to see its records, trend and related IDs. Click an ID to trace it.
 - **Report** (Ctrl+R) writes the PDF or HTML file.
 
@@ -258,10 +276,11 @@ Timestamps keep their original offset and are compared in UTC. A timestamp witho
 ## Privacy and security
 
 - **Local-first.** Your logs stay on your computer, and Log Detective never sends them anywhere.
-- **Read-only.** Files are opened with shared read access. Databases are queried with parameterized `SELECT`s inside a read-only transaction, custom queries that could modify data are rejected, and only the read-only parts of the Docker and HTTP APIs are used. Nothing is ever written to, renamed or deleted in a source.
+- **Read-only.** Files are opened with shared read access. Remote files are read over SFTP only. Databases are queried with parameterized `SELECT`s inside a read-only transaction, custom queries that could modify data are rejected, and only the read-only parts of the Docker and HTTP APIs are used. Nothing is ever written to, renamed or deleted in a source.
 - **No telemetry.** There is nothing to opt out of.
 - **Secrets** (database passwords, API keys, tokens) are stored with Windows DPAPI (current-user scope). They are never written to workspace exports or diagnostic logs, and credentials are never sent over plain HTTP to another computer.
-- **Masking** hides passwords, tokens, keys, e-mail addresses, card numbers and your own patterns. It is on by default for reports; switch it on in Settings to apply it everywhere.
+- **Masking** hides passwords, tokens, keys, sessions, e-mail addresses, card and phone numbers and your own patterns. It is on by default for reports and always on in Log Quality; switch it on in Settings to apply it everywhere.
+- **SSH keys of servers** are confirmed by you. No command is run on a server and nothing is written there.
 - **Plugins** run with your rights. Allow only those you trust; a plugin whose files change must be allowed again.
 - **Diagnostic logs** contain application events only, never log payloads.
 
@@ -270,6 +289,7 @@ Timestamps keep their original offset and are compared in UTC. A timestamp witho
 | Workspaces, settings, history | `%LOCALAPPDATA%\LogDetective\logdetective.db` (SQLite) |
 | Diagnostic logs | `%LOCALAPPDATA%\LogDetective\logs\` |
 | Search indexes of large files | `%LOCALAPPDATA%\LogDetective\index\` (limited to 1 GB, can be deleted in Settings) |
+| Copies of remote files, only if switched on for a source | `%LOCALAPPDATA%\LogDetective\remote-cache\` (up to 512 MB) |
 | Plugins | `%LOCALAPPDATA%\LogDetective\plugins\` |
 
 Details are in [privacy and security](docs/privacy-and-security.md).
@@ -281,6 +301,9 @@ Details are in [privacy and security](docs/privacy-and-security.md).
 | [Getting started](docs/getting-started.md) | From the download to the first answer |
 | [User guide](docs/user-guide.md) | Every page and all shortcuts |
 | [Sources](docs/sources.md) | How to connect each kind of source |
+| [Remote files](docs/remote-files.md) | Logs on a server over SSH/SFTP |
+| [Clock analysis](docs/clock-analysis.md) | How offsets are estimated and corrected |
+| [Log quality](docs/log-quality.md) and [rule catalog](docs/quality-rules.md) | The score, profiles and all rules |
 | [Log formats](docs/formats.md) | What is recognised, and how to describe your own format |
 | [LDQL cookbook](docs/ldql-cookbook.md) and [reference](docs/platform/ldql.md) | The query language |
 | [Extending](docs/extending.md) | Definitions, plugins and connectors |
@@ -295,8 +318,8 @@ Log Detective is a layered modular monolith. Each kind of log source is a *conne
 src/
   LogDetective.Domain          Normalized LogEntry, severities, queries, error fingerprinting, workspaces (no dependencies)
   LogDetective.Application     Connector contracts, query planner and orchestrator, LDQL, relationships, sequence patterns,
-                               checks, visualization models, reports, masking, workspace services
-  LogDetective.Infrastructure  Connectors: files (encodings, archives, rotation, parsers, tail), SQL Server, PostgreSQL,
+                               checks, clock analysis, log quality, visualization models, reports, masking, workspace services
+  LogDetective.Infrastructure  Connectors: files (encodings, archives, rotation, parsers, tail), SSH/SFTP, SQL Server, PostgreSQL,
                                Loki, Elasticsearch/OpenSearch, Docker, Kubernetes, OpenTelemetry,
                                Windows Event Log; search index, plugins, SQLite storage, DPAPI
   LogDetective.Desktop         WPF + MVVM user interface
@@ -312,7 +335,7 @@ The design is described in [architecture.md](docs/platform/architecture.md). To 
 
 The query planner reads the declared capabilities. It sends what the source supports to the server and runs the rest locally, so a search behaves the same against every source.
 
-**Tech stack:** C# / .NET 10 · WPF · CommunityToolkit.Mvvm · SQLite + Dapper · Serilog · Microsoft.Extensions.DependencyInjection · xUnit + NSubstitute.
+**Tech stack:** C# / .NET 10 · WPF · CommunityToolkit.Mvvm · SQLite + Dapper · Serilog · SSH.NET · Microsoft.Extensions.DependencyInjection · xUnit + NSubstitute.
 
 ## Roadmap
 
@@ -326,7 +349,8 @@ The query planner reads the declared capabilities. It sends what the source supp
 - [x] LDQL, patterns, correlation rules, visual investigation, findings and reports
 - [x] Kubernetes, OpenTelemetry and plugins
 - [x] Checks against real SQL Server, PostgreSQL, Loki, Elasticsearch, OpenSearch and Docker
-- [ ] Checks against a real Kubernetes cluster
+- [x] Remote files over SSH/SFTP, clock analysis and log quality
+- [ ] Checks against a real Kubernetes cluster and an OpenSSH server
 
 Details and known limitations are in the [platform roadmap](docs/platform/roadmap.md).
 
