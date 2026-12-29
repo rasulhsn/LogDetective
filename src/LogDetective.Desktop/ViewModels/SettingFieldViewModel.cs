@@ -69,7 +69,8 @@ public sealed partial class SettingFieldViewModel : ObservableObject
 
     public bool IsDiscoverableList => Descriptor.Kind == SettingKind.MultiChoice && Descriptor.Discoverable;
 
-    public bool CanDiscover => Descriptor.Discoverable;
+    /// <summary>A choice is filled when the source is shown, so there is nothing left to ask for.</summary>
+    public bool CanDiscover => Descriptor.Discoverable && !IsChoice;
 
     public bool ShowLabel => !IsBoolean;
 

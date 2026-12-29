@@ -12,6 +12,9 @@ public enum LogSourceType
     Kubernetes = 7,
     OpenTelemetry = 8,
 
+    /// <summary>Log files on a server, read over SSH (SFTP).</summary>
+    Sftp = 9,
+
     /// <summary>Served by a plugin.</summary>
     Plugin = 100,
 }

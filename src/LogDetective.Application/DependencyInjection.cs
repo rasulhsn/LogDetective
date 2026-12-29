@@ -9,6 +9,7 @@ using LogDetective.Application.Ldql.Execution;
 using LogDetective.Application.Masking;
 using LogDetective.Application.Queries;
 using LogDetective.Application.Relationships;
+using LogDetective.Application.Remote;
 using LogDetective.Application.Sources;
 using LogDetective.Application.Workspaces;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,6 +54,9 @@ public static class DependencyInjection
         services.AddSingleton<CorrelationService>();
         services.AddSingleton<LogExportService>();
         services.AddSingleton<WorkspaceService>();
+        services.AddSingleton<RemoteConnections>();
+        services.AddSingleton<RemoteSessionPool>();
+        services.AddSingleton<RemoteActivityMonitor>();
         return services;
     }
 }

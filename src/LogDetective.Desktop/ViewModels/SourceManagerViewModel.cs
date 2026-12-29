@@ -6,9 +6,11 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LogDetective.Application.Abstractions;
 using LogDetective.Application.Common;
+using LogDetective.Application.Remote;
 using LogDetective.Application.Sources;
 using LogDetective.Desktop.Navigation;
 using LogDetective.Desktop.Services;
+using LogDetective.Desktop.ViewModels.Remote;
 using LogDetective.Domain.Sources;
 
 namespace LogDetective.Desktop.ViewModels;
@@ -27,9 +29,14 @@ public sealed partial class SourceManagerViewModel(
     ConnectorRegistry connectors,
     ISecretStore secrets,
     IDialogService dialogs,
+    RemoteWizard remoteWizard,
+    RemoteActivityViewModel remoteActivity,
     TimeProvider time) : ObservableObject, INavigationAware
 {
     public WorkspaceSession Session => session;
+
+    /// <summary>What the selected remote source is doing.</summary>
+    public RemoteActivityViewModel RemoteActivity => remoteActivity;
 
     /// <summary>Source types that can be added from the "Add source" menu (files have their own buttons).</summary>
     public IReadOnlyList<OptionItem> SourceTypes { get; } = connectors.All
@@ -50,12 +57,14 @@ public sealed partial class SourceManagerViewModel(
     public ObservableCollection<FieldRow> Metadata { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(IsFileSource), nameof(CanIndex))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(IsFileSource), nameof(IsRemoteSource), nameof(CanIndex))]
     private SourceItem? selected;
 
     public bool HasSelection => Selected is not null;
 
     public bool IsFileSource => Selected?.Source.ProviderId == FileSourceSettings.ProviderId;
+
+    public bool IsRemoteSource => Selected?.Source.ProviderId == SftpSourceSettings.ProviderId;
 
     /// <summary>True when the selected source can be searched faster after it was indexed.</summary>
     public bool CanIndex => Selected is not null && connectors.TryGet(Selected.Source.ProviderId, out var connector) && connector is ISourceIndexer;
@@ -71,10 +80,17 @@ public sealed partial class SourceManagerViewModel(
     [ObservableProperty] private string? mappingStatus;
     [ObservableProperty] private double indexPercent;
 
-    public void OnNavigatedTo() => Selected ??= session.Sources.FirstOrDefault();
+    public void OnNavigatedTo()
+    {
+        Selected ??= session.Sources.FirstOrDefault();
+        ShowRemoteActivity();
+    }
+
+    private void ShowRemoteActivity() => remoteActivity.Show(IsRemoteSource ? Selected!.Id : null);
 
     partial void OnSelectedChanged(SourceItem? value)
     {
+        ShowRemoteActivity();
         TestResult = null;
         Capabilities.Clear();
         Metadata.Clear();
@@ -126,6 +142,10 @@ public sealed partial class SourceManagerViewModel(
 
                 field.PropertyChanged += OnFieldChanged;
                 Fields.Add(field);
+                if (field is { IsChoice: true, Descriptor.Discoverable: true })
+                {
+                    _ = LoadChoicesAsync(field, connector, source.Configuration);
+                }
             }
 
             UpdateVisibility();
@@ -169,11 +189,57 @@ public sealed partial class SourceManagerViewModel(
         }
     }
 
+    /// <summary>Opens the wizard for files on a server: for a new source, or at the files of the selected one.</summary>
+    [RelayCommand]
+    private Task AddRemoteAsync() => OpenRemoteWizardAsync(null);
+
+    [RelayCommand]
+    private Task EditRemoteAsync() => IsRemoteSource ? OpenRemoteWizardAsync(Selected!.Source) : Task.CompletedTask;
+
+    private async Task OpenRemoteWizardAsync(LogSource? source)
+    {
+        if (await remoteWizard.OpenAsync(source) is not { } saved)
+        {
+            return;
+        }
+
+        // Selecting the same item again would not load its new settings into the editor.
+        Selected = null;
+        Selected = session.Sources.FirstOrDefault(s => s.Id == saved.Id);
+        TestSucceeded = true;
+        TestResult = source is null ? "Added. Search it in the Log Explorer, or follow it with Live tail." : "Saved.";
+    }
+
+    /// <summary>A choice that only the connector knows, such as the saved connections, needs its names to show the current value.</summary>
+    private static async Task LoadChoicesAsync(SettingFieldViewModel field, ILogSourceConnector connector, LogSourceConfiguration configuration)
+    {
+        if (connector is not IConnectorDiscovery discovery)
+        {
+            return;
+        }
+
+        var options = await Task.Run(() => discovery.DiscoverAsync(field.Key, configuration, CancellationToken.None));
+        var value = field.Value;
+        field.Options.Clear();
+        foreach (var option in options)
+        {
+            field.Options.Add(option);
+        }
+
+        field.Value = value;
+    }
+
     [RelayCommand]
     private async Task AddSourceAsync(OptionItem? type)
     {
         if (type is null || !connectors.TryGet(type.Key, out var connector) || connector is not IConfigurableConnector configurable)
         {
+            return;
+        }
+
+        if (type.Key == SftpSourceSettings.ProviderId)
+        {
+            await AddRemoteAsync();
             return;
         }
 

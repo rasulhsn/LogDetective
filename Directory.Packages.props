@@ -19,12 +19,17 @@
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="7.1.2" />
     <PackageVersion Include="Npgsql" Version="10.0.4" />
+    <PackageVersion Include="SSH.NET" Version="2026.0.1" />
+    <PackageVersion Include="SshNet.Agent" Version="2026.0.0" />
     <PackageVersion Include="System.Diagnostics.EventLog" Version="10.0.16" />
     <!-- Tests -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
     <PackageVersion Include="coverlet.collector" Version="6.0.4" />
+    <PackageVersion Include="Microsoft.DevTunnels.Ssh" Version="3.12.42" />
+    <PackageVersion Include="Microsoft.DevTunnels.Ssh.Keys" Version="3.12.42" />
+    <PackageVersion Include="Microsoft.DevTunnels.Ssh.Tcp" Version="3.12.42" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
   </ItemGroup>
 </Project>

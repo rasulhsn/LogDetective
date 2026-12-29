@@ -72,4 +72,10 @@ public static class Icons
     public const string Copy = "\uE8C8";
     public const string Reset = "\uE7A7";
     public const string Select = "\uE8B0";
+    public const string Server = "\uE968";
+    public const string Up = "\uE74A";
+    public const string Star = "\uE734";
+    public const string StarFilled = "\uE735";
+    public const string Shield = "\uEA18";
+    public const string Warning = "\uE7BA";
 }

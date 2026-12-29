@@ -12,6 +12,7 @@
 |---|---|
 | Workspaces, settings, history | `%LOCALAPPDATA%\LogDetective\logdetective.db` |
 | Search indexes of large files | `%LOCALAPPDATA%\LogDetective\index\` |
+| Copies of transferred parts of remote files, only if you switch them on for a source | `%LOCALAPPDATA%\LogDetective\remote-cache\`, up to 512 MB |
 | Diagnostic logs of the application, 14 days | `%LOCALAPPDATA%\LogDetective\logs\` |
 | Plugins | `%LOCALAPPDATA%\LogDetective\plugins\` |
 
@@ -24,11 +25,16 @@ records. To remove everything, delete the folder.
 They are encrypted with Windows DPAPI for your user account. They never appear in workspace exports or diagnostic logs, and are
 never sent over plain HTTP to another computer. HTTP redirects are not followed, so a server cannot pass them on.
 
+The same protection holds passwords and passphrases of SSH connections, if you choose to keep them. Private keys stay in their
+files. A server is contacted over SSH only after you confirmed its key, and a changed key stops the connection:
+[Verify the server](remote-files.md#verify-the-server).
+
 ## Read-only access
 
 | Source | How writing is prevented |
 |---|---|
 | Files | Opened for reading and shared, so the writing program is not disturbed |
+| Remote files | Only SFTP requests that list and read; the interface of the application has no function to write, and no command is run on the server |
 | Databases | One `SELECT` with parameters in a read-only transaction; other statements are rejected |
 | Loki, Elasticsearch, Kubernetes, Docker | Only the parts of the interface that read |
 

@@ -96,7 +96,19 @@ public sealed class CountToWidthConverter : IMultiValueConverter
 /// <summary>Visible while a list is empty; used to say what would appear in it.</summary>
 public sealed class ZeroToVisibilityConverter : IValueConverter
 {
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is 0 ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>Visible for everything except zero.</summary>
+    public bool Invert { get; init; }
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is 0 != Invert ? Visibility.Visible : Visibility.Collapsed;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>One of two texts for a yes or no. Parameter: "text for true|text for false".</summary>
+public sealed class ChooseTextConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        parameter is string text && text.Split('|') is [var yes, var no] ? (value is true ? yes : no) : string.Empty;
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }

@@ -14,7 +14,9 @@ using LogDetective.Infrastructure.OpenTelemetry;
 using LogDetective.Application.Plugins;
 using LogDetective.Infrastructure.Plugins;
 using LogDetective.Infrastructure.Remote;
+using LogDetective.Application.Remote;
 using LogDetective.Infrastructure.Security;
+using LogDetective.Infrastructure.Sftp;
 using LogDetective.Infrastructure.Storage;
 using LogDetective.Infrastructure.WindowsEventLog;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,10 +37,12 @@ public static class InfrastructureServiceCollectionExtensions
         if (OperatingSystem.IsWindows())
         {
             services.AddSingleton<ISecretStore, DpapiSecretStore>();
+            services.AddSingleton<ILocalDataProtector, DpapiDataProtector>();
         }
         else
         {
             services.AddSingleton<ISecretStore, UnavailableSecretStore>();
+            services.AddSingleton<ILocalDataProtector, UnavailableDataProtector>();
         }
 
         services.AddSingleton<IHttpHandlerProvider, DefaultHttpHandlerProvider>();
@@ -51,7 +55,15 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IRecordParserProvider, ProfileParserProvider>();
         services.AddSingleton<ParserFactory>();
         services.AddSingleton<IParserProfileService, ParserProfileService>();
+        services.AddSingleton<RemoteOptions>();
+        services.AddSingleton<ITrustedHostStore, SqliteTrustedHostStore>();
+        services.AddSingleton<IRemoteProfileStore, SqliteRemoteProfileStore>();
+        services.AddSingleton<IRemoteGateway, SftpGateway>();
+        services.AddSingleton<IRemotePreviewer, RemotePreviewer>();
+        services.AddSingleton<RemoteBlockCache>(sp => new RemoteBlockCache(paths, sp.GetRequiredService<RemoteOptions>(), sp.GetRequiredService<ILogger<RemoteBlockCache>>()));
+        services.AddSingleton<IRemoteCacheStorage>(sp => sp.GetRequiredService<RemoteBlockCache>());
         AddConnector<FileLogConnector>(services);
+        AddConnector<SftpLogConnector>(services);
         AddConnector<SqlServerLogConnector>(services);
         AddConnector<PostgreSqlLogConnector>(services);
         AddConnector<LokiLogConnector>(services);

@@ -10,6 +10,10 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="NSubstitute" />
+    <!-- An SSH server inside the test process, so no test needs a real one. -->
+    <PackageReference Include="Microsoft.DevTunnels.Ssh" />
+    <PackageReference Include="Microsoft.DevTunnels.Ssh.Keys" />
+    <PackageReference Include="Microsoft.DevTunnels.Ssh.Tcp" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.Logging" />
   </ItemGroup>

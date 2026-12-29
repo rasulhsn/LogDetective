@@ -30,7 +30,7 @@ public sealed partial class SourceItem : ObservableObject
 
     public string Id => Source.Id;
 
-    public string Kind => Source.Type.ToString();
+    public string Kind => Source.Type == LogSourceType.Sftp ? "SSH/SFTP" : Source.Type.ToString();
 
     public string Details => Source.ProviderId == FileSourceSettings.ProviderId
         ? string.Join(Environment.NewLine, FileSourceSettings.SplitPaths(Source.Configuration.Get(FileSourceSettings.Paths)))

@@ -1,12 +1,19 @@
 using System.IO.Compression;
-using System.Text.RegularExpressions;
+using LogDetective.Application.Sources;
 
 namespace LogDetective.Infrastructure.Files.Reading;
 
 /// <summary>A logical log input: a plain file, a gzip file, or one entry inside a zip archive.</summary>
 public sealed record LogInput(string DisplayName, string PhysicalPath, string? ZipEntry, bool IsGzip)
 {
-    public bool IsTailable => ZipEntry is null && !IsGzip;
+    /// <summary>Opens the file when it is not on this computer. Null reads <see cref="PhysicalPath"/> from the local disk.</summary>
+    public Func<CancellationToken, ValueTask<Stream>>? Opener { get; init; }
+
+    /// <summary>True for a file of its own; false for compressed ones, which can only be read from their beginning.</summary>
+    public bool IsPlain => ZipEntry is null && !IsGzip;
+
+    /// <summary>True when local features that need a file on this computer, such as indexing, can be used.</summary>
+    public bool IsTailable => IsPlain && Opener is null;
 
     /// <summary>The name used to choose a parser, without compression suffixes.</summary>
     public string LogicalName
@@ -19,17 +26,20 @@ public sealed record LogInput(string DisplayName, string PhysicalPath, string? Z
     }
 
     /// <summary>Opens a read stream that tolerates files being written, rotated or deleted by other processes.</summary>
-    public Stream Open()
-    {
-        var file = new FileStream(PhysicalPath, new FileStreamOptions
-        {
-            Mode = FileMode.Open,
-            Access = FileAccess.Read,
-            Share = FileShare.ReadWrite | FileShare.Delete,
-            BufferSize = 64 * 1024,
-            Options = FileOptions.SequentialScan | FileOptions.Asynchronous,
-        });
+    public async ValueTask<Stream> OpenAsync(CancellationToken cancellationToken) => Unpack(Opener is null ? OpenLocal() : await Opener(cancellationToken));
 
+    /// <summary>Opens the file on this computer as it is, without unpacking it.</summary>
+    public FileStream OpenLocal() => new(PhysicalPath, new FileStreamOptions
+    {
+        Mode = FileMode.Open,
+        Access = FileAccess.Read,
+        Share = FileShare.ReadWrite | FileShare.Delete,
+        BufferSize = 64 * 1024,
+        Options = FileOptions.SequentialScan | FileOptions.Asynchronous,
+    });
+
+    private Stream Unpack(Stream file)
+    {
         if (IsGzip)
         {
             return new DecompressionGuard(new GZipStream(file, CompressionMode.Decompress, leaveOpen: false), DecompressionLimits.MaxBytes);
@@ -37,30 +47,26 @@ public sealed record LogInput(string DisplayName, string PhysicalPath, string? Z
 
         if (ZipEntry is not null)
         {
-            var archive = new ZipArchive(file, ZipArchiveMode.Read, leaveOpen: false);
-            var entry = archive.GetEntry(ZipEntry);
-            if (entry is null)
+            try
             {
-                archive.Dispose();
-                throw new FileNotFoundException($"Entry '{ZipEntry}' was not found in '{PhysicalPath}'.");
+                var archive = new ZipArchive(file, ZipArchiveMode.Read, leaveOpen: false);
+                var entry = archive.GetEntry(ZipEntry) ?? throw new FileNotFoundException($"Entry '{ZipEntry}' was not found in '{PhysicalPath}'.");
+                return new DecompressionGuard(entry.Open(), DecompressionLimits.MaxBytes, archive);
             }
-
-            return new DecompressionGuard(entry.Open(), DecompressionLimits.MaxBytes, archive);
+            catch
+            {
+                file.Dispose();
+                throw;
+            }
         }
 
         return file;
     }
-
 }
 
 /// <summary>Expands configured paths (files, folders, archives, rotated siblings) into ordered inputs.</summary>
-public static partial class LogFileSet
+public static class LogFileSet
 {
-    private static readonly HashSet<string> LogExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".log", ".txt", ".json", ".jsonl", ".ndjson", ".csv", ".xml", ".gz", ".zip", ".out", ".err",
-    };
-
     public static IReadOnlyList<LogInput> Resolve(IEnumerable<string> paths, bool includeRotated)
     {
         var inputs = new List<LogInput>();
@@ -69,12 +75,9 @@ public static partial class LogFileSet
         {
             if (Directory.Exists(path))
             {
-                var files = Directory.EnumerateFiles(path)
-                    .Where(IsLogFileName)
-                    .Order(StringComparer.OrdinalIgnoreCase);
-                foreach (var file in OrderRotationAware(files))
+                foreach (var name in RotatedFiles.Order(Directory.EnumerateFiles(path).Select(f => Path.GetFileName(f)).Where(LogFileNames.IsLog)))
                 {
-                    AddFile(file, inputs, seen);
+                    AddFile(Path.Combine(path, name), inputs, seen);
                 }
 
                 continue;
@@ -90,94 +93,14 @@ public static partial class LogFileSet
         return inputs;
     }
 
-    public static bool IsLogFileName(string path)
-    {
-        var name = Path.GetFileName(path);
-        return LogExtensions.Contains(Path.GetExtension(name)) || NumberedRotationRegex().IsMatch(name);
-    }
-
-    /// <summary>
-    /// Returns the rotation set of <paramref name="path"/>, oldest first and the active file last (FR-011):
-    /// app.log.3.gz, app.log.2, app.log.1, app-2026-12-03.log, app.log.
-    /// </summary>
+    /// <summary>The rotation set of a file, oldest first and the active file last (FR-011).</summary>
     public static IReadOnlyList<string> FindRotationSet(string path)
     {
         var directory = Path.GetDirectoryName(Path.GetFullPath(path));
-        if (directory is null || !Directory.Exists(directory))
-        {
-            return [path];
-        }
-
-        var fileName = Path.GetFileName(path);
-        var stem = Path.GetFileNameWithoutExtension(fileName);
-        var extension = Path.GetExtension(fileName);
-
-        var numbered = new List<(int Number, string Path)>();
-        var dated = new List<(string Key, string Path)>();
-        foreach (var candidate in Directory.EnumerateFiles(directory))
-        {
-            var candidateName = Path.GetFileName(candidate);
-            if (string.Equals(candidateName, fileName, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            if (candidateName.StartsWith(fileName + ".", StringComparison.OrdinalIgnoreCase))
-            {
-                var suffix = candidateName[(fileName.Length + 1)..];
-                if (suffix.EndsWith(".gz", StringComparison.OrdinalIgnoreCase))
-                {
-                    suffix = suffix[..^3];
-                }
-
-                if (int.TryParse(suffix, out var number))
-                {
-                    numbered.Add((number, candidate));
-                }
-
-                continue;
-            }
-
-            if (candidateName.StartsWith(stem, StringComparison.OrdinalIgnoreCase) &&
-                DatedSuffixRegex().Match(candidateName[stem.Length..]) is { Success: true } match &&
-                (extension.Length == 0 || candidateName.Contains(extension, StringComparison.OrdinalIgnoreCase)))
-            {
-                dated.Add((match.Groups["date"].Value.Replace("-", string.Empty).Replace("_", string.Empty) + candidateName, candidate));
-            }
-        }
-
-        var result = new List<string>();
-        result.AddRange(numbered.OrderByDescending(n => n.Number).Select(n => n.Path));
-        result.AddRange(dated.OrderBy(d => d.Key, StringComparer.Ordinal).Select(d => d.Path));
-        result.Add(path);
-        return result;
-    }
-
-    private static IEnumerable<string> OrderRotationAware(IEnumerable<string> files)
-    {
-        // Within a folder, group rotation sets so each set is read oldest-first.
-        var list = files.ToList();
-        var consumed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in list.Where(f => !NumberedRotationRegex().IsMatch(Path.GetFileName(f))))
-        {
-            if (consumed.Contains(file))
-            {
-                continue;
-            }
-
-            foreach (var member in FindRotationSet(file).Where(list.Contains))
-            {
-                if (consumed.Add(member))
-                {
-                    yield return member;
-                }
-            }
-        }
-
-        foreach (var file in list.Where(f => !consumed.Contains(f)))
-        {
-            yield return file;
-        }
+        return directory is null || !Directory.Exists(directory)
+            ? [path]
+            : [.. RotatedFiles.SetOf(Path.GetFileName(path), Directory.EnumerateFiles(directory).Select(f => Path.GetFileName(f)))
+                .Select(name => name == Path.GetFileName(path) ? path : Path.Combine(directory, name))];
     }
 
     private static void AddFile(string file, List<LogInput> inputs, HashSet<string> seen)
@@ -196,18 +119,7 @@ public static partial class LogFileSet
         if (extension.Equals(".zip", StringComparison.OrdinalIgnoreCase))
         {
             using var archive = ZipFile.OpenRead(file);
-            if (archive.Entries.Count > DecompressionLimits.MaxArchiveEntries)
-            {
-                throw new InvalidDataException($"The archive has more than {DecompressionLimits.MaxArchiveEntries} entries.");
-            }
-
-            foreach (var entry in archive.Entries
-                         .Where(e => !string.IsNullOrEmpty(e.Name) && e.Length > 0)
-                         .OrderBy(e => e.FullName, StringComparer.OrdinalIgnoreCase))
-            {
-                inputs.Add(new LogInput($"{Path.GetFileName(file)}!{entry.FullName}", file, entry.FullName, false));
-            }
-
+            inputs.AddRange(EntriesOf(archive, file, null));
             return;
         }
 
@@ -215,9 +127,19 @@ public static partial class LogFileSet
         inputs.Add(new LogInput(Path.GetFileName(file), file, null, isGzip));
     }
 
-    [GeneratedRegex(@"\.\d+(\.gz)?$", RegexOptions.IgnoreCase)]
-    private static partial Regex NumberedRotationRegex();
+    /// <summary>The logs inside a zip archive.</summary>
+    /// <param name="opener">How to open the archive when it is not on this computer.</param>
+    public static IEnumerable<LogInput> EntriesOf(ZipArchive archive, string path, Func<CancellationToken, ValueTask<Stream>>? opener)
+    {
+        if (archive.Entries.Count > DecompressionLimits.MaxArchiveEntries)
+        {
+            throw new InvalidDataException($"The archive has more than {DecompressionLimits.MaxArchiveEntries} entries.");
+        }
 
-    [GeneratedRegex(@"^[-_.](?<date>\d{4}[-_]?\d{2}[-_]?\d{2})", RegexOptions.IgnoreCase)]
-    private static partial Regex DatedSuffixRegex();
+        return archive.Entries
+            .Where(e => !string.IsNullOrEmpty(e.Name) && e.Length > 0)
+            .OrderBy(e => e.FullName, StringComparer.OrdinalIgnoreCase)
+            .Select(e => new LogInput($"{Path.GetFileName(path)}!{e.FullName}", path, e.FullName, false) { Opener = opener })
+            .ToList();
+    }
 }

@@ -8,9 +8,11 @@
     <conv:NullToVisibilityConverter x:Key="NullToVisibility"/>
     <conv:NullToVisibilityConverter x:Key="NullToCollapsed" Invert="True"/>
     <conv:ZeroToVisibilityConverter x:Key="ZeroToVisibility"/>
+    <conv:ZeroToVisibilityConverter x:Key="NonZeroToVisibility" Invert="True"/>
     <conv:EmptyAndIdleConverter x:Key="EmptyAndIdle"/>
     <conv:InverseBoolConverter x:Key="InverseBool"/>
     <conv:FirstLineConverter x:Key="FirstLine"/>
+    <conv:ChooseTextConverter x:Key="Choose"/>
     <conv:CountToWidthConverter x:Key="CountToWidth"/>
     <conv:LdqlValueConverter x:Key="LdqlValue"/>
     <conv:CountedConverter x:Key="Counted"/>

@@ -1,7 +1,10 @@
 using System.IO;
 using LogDetective.Application.Abstractions;
+using LogDetective.Application.Remote;
+using LogDetective.Desktop.Services;
 using LogDetective.Desktop.ViewModels;
 using LogDetective.Infrastructure.Files;
+using NSubstitute;
 
 namespace LogDetective.Desktop.Tests;
 
@@ -40,6 +43,13 @@ public class SourcePageTests(UiHost host)
         foreach (var type in page.SourceTypes)
         {
             await page.AddSourceCommand.ExecuteAsync(type);
+            if (type.Key == SftpSourceSettings.ProviderId)
+            {
+                // Set up in a wizard of its own; giving up there adds nothing.
+                Assert.Equal("Add remote files (SSH/SFTP)", host.Dialogs.ReceivedCalls().Last(c => c.GetMethodInfo().Name == nameof(IDialogService.ShowPage)).GetArguments()[0]);
+                continue;
+            }
+
             Assert.NotEmpty(page.Fields);
             await host.DrawAsync("source-" + type.Key);
 

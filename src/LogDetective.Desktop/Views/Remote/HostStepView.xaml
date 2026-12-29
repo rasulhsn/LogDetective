@@ -1,0 +1,61 @@
+<UserControl x:Class="LogDetective.Desktop.Views.HostStepView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:LogDetective.Desktop.Controls">
+    <UserControl.Resources>
+        <Style x:Key="Fingerprint" TargetType="TextBox" BasedOn="{StaticResource CodeBox}">
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="AcceptsReturn" Value="False"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" DataContext="{Binding Host}">
+        <StackPanel MaxWidth="720" HorizontalAlignment="Left" MinWidth="480">
+            <TextBlock Style="{StaticResource CardTitle}"><Run Text="{Binding Address, Mode=OneWay}"/></TextBlock>
+            <TextBlock Text="{Binding StateText}" Style="{StaticResource MutedText}" AutomationProperties.LiveSetting="Polite"/>
+            <ProgressBar IsIndeterminate="True" Height="4" Margin="0,10" Visibility="{Binding IsConnecting, Converter={StaticResource BoolToVisibility}}"/>
+
+            <Border Background="{DynamicResource ErrorBannerBrush}" CornerRadius="6" Padding="12,8" Margin="0,12,0,0" Visibility="{Binding Error, Converter={StaticResource NullToVisibility}}">
+                <StackPanel>
+                    <TextBlock Text="{Binding Error}" TextWrapping="Wrap"/>
+                    <Button Content="Try again" Command="{Binding RetryCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <StackPanel Visibility="{Binding NeedsDecision, Converter={StaticResource BoolToVisibility}}">
+                <Border Background="{DynamicResource InfoBannerBrush}" CornerRadius="6" Padding="12,8" Margin="0,12,0,0" Visibility="{Binding IsUnknown, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock TextWrapping="Wrap" Text="You connect to this server for the first time. Compare its fingerprint with the one its administrator gives you before you trust it. Nothing was sent to log in yet."/>
+                </Border>
+                <Border Background="{DynamicResource ErrorBannerBrush}" CornerRadius="6" Padding="12,8" Margin="0,12,0,0" Visibility="{Binding IsChanged, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <TextBlock FontWeight="SemiBold" Text="⚠ The server does not show the key you trusted" TextWrapping="Wrap"/>
+                        <TextBlock TextWrapping="Wrap" Margin="0,3,0,0"
+                                   Text="The server may have been installed again, or somebody stands between you and it and could read your password. The connection was stopped and nothing was sent to log in. Ask the administrator before you continue."/>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="Fingerprint the server shows now" Style="{StaticResource FormLabel}" Margin="3,14,0,0"/>
+                <TextBox Text="{Binding Review.Offered.Fingerprint, Mode=OneWay}" Style="{StaticResource Fingerprint}" AutomationProperties.Name="Fingerprint the server shows now"/>
+                <TextBlock Style="{StaticResource MutedText}" FontSize="12" Margin="3,2,0,0">
+                    <Run Text="{Binding Review.Offered.Algorithm, Mode=OneWay}"/><Run Text=", "/><Run Text="{Binding Review.Offered.KeyBits, Mode=OneWay}"/><Run Text=" bits"/>
+                </TextBlock>
+
+                <StackPanel Visibility="{Binding Review.Previous, Converter={StaticResource NullToVisibility}, FallbackValue=Collapsed}">
+                    <TextBlock Text="Fingerprint you trusted before" Style="{StaticResource FormLabel}"/>
+                    <TextBox Text="{Binding Review.Previous.Key.Fingerprint, Mode=OneWay}" Style="{StaticResource Fingerprint}" AutomationProperties.Name="Fingerprint you trusted before"/>
+                    <TextBlock Style="{StaticResource MutedText}" FontSize="12" Margin="3,2,0,0">
+                        <Run Text="Trusted since"/> <Run Text="{Binding Review.Previous.TrustedAt, Mode=OneWay, Converter={StaticResource LocalTime}, ConverterParameter='yyyy-MM-dd HH:mm'}"/>
+                    </TextBlock>
+                </StackPanel>
+
+                <TextBlock Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap" Margin="3,12,0,0"
+                           Text="On the server, this command prints the fingerprints: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub (use the file that fits the key type above)."/>
+                <CheckBox Content="I compared the fingerprint and it belongs to this server" IsChecked="{Binding IsCompared}" Margin="2,14,0,6"/>
+                <StackPanel Orientation="Horizontal">
+                    <Button controls:Look.Icon="{x:Static controls:Icons.Shield}" Content="Trust this server and connect" Command="{Binding TrustCommand}"/>
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

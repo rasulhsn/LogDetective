@@ -47,6 +47,8 @@ The contract found old defects that simulated servers had not shown. All are fix
 | Waterfall, sequence diagram | `Application/Tracing`, `Application/Visualization` | Investigate |
 | Service map and timeline in 2D and 3D, time machine | `Application/Visualization` | Investigate |
 | Ten checks, message patterns, own rules | `Application/Detection` | Findings, Definitions |
+| Clock analysis, corrected timeline | `Application/Clocks` | Clock Analysis |
+| Remote files over SSH/SFTP | `Application/Remote`, `Infrastructure/Sftp` | Sources, Settings |
 | Parser profiles | `Infrastructure/Files/Parsing/Profiles` | Definitions › Parsers |
 | Virtual fields | `Application/Definitions` | Definitions › Virtual fields |
 | Search index | `Infrastructure/Files/Indexing` | Sources, Settings |
@@ -89,6 +91,7 @@ The contract found old defects that simulated servers had not shown. All are fix
 - Searches with conditions the index does not know, such as regular expressions, read the whole file.
 
 **Sources**
+- SSH/SFTP: no jump hosts, no search index for remote files; checked against a server inside the tests, not yet against OpenSSH.
 - Kubernetes: only logs of existing pods; client certificates and kubeconfig files are not read. `kubectl proxy` works.
 - OpenTelemetry: data received live is shown but not stored. gRPC is not supported, only OTLP over HTTP.
 - Loki delivers at most 5,000 lines, and OpenSearch 10,000 documents, for one single time. A search that meets more ends with

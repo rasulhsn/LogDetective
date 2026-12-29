@@ -45,11 +45,14 @@ Application     Fields/           field names, aliases, nested paths, JSON path,
                 Detection/        checks, message patterns
                 Reporting/        report model, HTML writer, PDF writer
                 Masking/          one masker for display, reports and exports
+                Clocks/           offsets between clocks, evidence, corrected timeline
+                Remote/           connections, trusted servers, browsing, reading limits, activity: contracts without a protocol
                 Plugins/          contracts for plugins
 Infrastructure  Files/Parsing     parsers and data-driven profiles
                 Files/Reading     bounded line reader with byte positions, decompression limits
                 Files/Indexing    search index of large files
                 Kubernetes/, OpenTelemetry/, Databases/, Loki/, Elasticsearch/, Docker/, WindowsEventLog/
+                Sftp/             the only code that knows SSH: gateway, host key check, remote streams, cache, live tail
                 Plugins/          approval and loading
 Desktop         one view model per page, no engine logic; Controls/Charts draw the models of Visualization
 ```
@@ -58,6 +61,7 @@ Rules, enforced by `ArchitectureTests`:
 - Domain references nothing. Application never references Infrastructure or WPF.
 - `Ldql.Syntax` does not reference semantics, planning or execution.
 - Relationships and Tracing do not know Detection or Visualization; those do not know Reporting.
+- Remote does not know queries or workspaces, and nothing in Sources knows Remote.
 - View models never use Infrastructure; they receive engines and interfaces through the constructor.
 
 ## 3. Decisions
@@ -77,8 +81,19 @@ again locally, so a query means the same thing on every source.
 **Observation is not proof.** Results use *Confirmed*, *Inferred* and *Unknown*. Time proximity can never be
 configured as confirmed. A missing event is reported as "not observed", with the state of the data that was searched.
 
-**No new runtime dependencies** for these modules. The editor and the charts are built on WPF, the PDF writer is our own, and OTLP
-messages are decoded by a small reader instead of a generated protobuf library.
+**Few runtime dependencies.** The editor and the charts are built on WPF, the PDF writer is our own, and OTLP
+messages are decoded by a small reader instead of a generated protobuf library. SSH is the exception: cryptography is never written
+here. SSH.NET (MIT) was chosen because it is maintained, runs on .NET without native code and offers SFTP with offsets; SshNet.Agent
+(MIT) adds SSH agents. Both stay behind `IRemoteGateway`.
+
+**A remote file system without a way to write.** `IRemoteFileSystem` has no function that changes something and none that runs a
+command, so no later change can do it by accident. The tests use a server that refuses and records every such request.
+
+**A server is refused first and accepted only by its confirmed key.** The SSH library accepts every host key unless told
+otherwise; `SftpGateway` turns that around. No setting and no parameter skips the check.
+
+**Rotation is recognized by content.** SFTP offers no file identity. A follower keeps the text before its position and compares it
+after a rotation or a new connection. What cannot be shown to be continuous is reported as a gap or a possible repetition.
 
 **Transactions are never merged by a guess.** Records that share an identifier of one operation form the confirmed core.
 Every other shared value only connects cores, with a score. A rule that uses time alone cannot be written.

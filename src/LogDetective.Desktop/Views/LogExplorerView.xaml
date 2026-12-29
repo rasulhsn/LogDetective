@@ -220,12 +220,32 @@
                                 <Run Text="{Binding State, Mode=OneWay}"/>
                                 <Run Text="·" Foreground="{DynamicResource MutedForegroundBrush}"/>
                                 <Run Text="{Binding Records, Mode=OneWay, Converter={StaticResource Counted}, ConverterParameter=record}"/>
-                                <Run Text="{Binding Message, Mode=OneWay}" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                                <Run Text="{Binding Message, Mode=OneWay, Converter={StaticResource FirstLine}}" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                                <Run Text="{Binding Transfer, Mode=OneWay}"/>
                             </TextBlock>
                         </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <Border Background="{DynamicResource WarningBannerBrush}" CornerRadius="6" Padding="10,6" Margin="0,4,0,0"
+                    Visibility="{Binding ContinuityMarks.Count, Converter={StaticResource NonZeroToVisibility}}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Records may be missing or repeated at these points" FontWeight="SemiBold" Margin="0,0,0,2"/>
+                    <ScrollViewer MaxHeight="84" VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <ItemsControl ItemsSource="{Binding ContinuityMarks}" Focusable="False" AutomationProperties.Name="Places where records may be missing or repeated">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock FontSize="12" TextWrapping="Wrap">
+                                        <Run Text="{Binding Time, Mode=OneWay, Converter={StaticResource LocalTime}, ConverterParameter='HH:mm:ss'}"/>
+                                        <Run Text="{Binding Source, Mode=OneWay}" FontWeight="SemiBold"/>
+                                        <Run Text="{Binding Message, Mode=OneWay}"/>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
         </StackPanel>
 
         <!-- Results (virtualized) -->

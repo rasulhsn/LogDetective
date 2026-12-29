@@ -75,6 +75,9 @@ public sealed class LdqlEngine(QueryOrchestrator orchestrator, IWorkspaceDefinit
                 case SourceFailed failed:
                     problems.Add($"{failed.SourceName}: {failed.Message} {failed.RecordsReceived:N0} record(s) were received before that.");
                     break;
+                case SourceCompleted { PartialReasons.Count: > 0 } partial:
+                    problems.Add($"{selected.First(s => s.Id == partial.SourceId).Name} was read in part. {string.Join(" ", partial.PartialReasons.Take(5))}");
+                    break;
                 case QueryCompleted { LimitReached: true }:
                     problems.Add($"Reading stopped after {limits.MaxRecords:N0} records. Choose a shorter time range or a narrower condition.");
                     break;

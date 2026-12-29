@@ -1,0 +1,186 @@
+<UserControl x:Class="LogDetective.Desktop.Views.RemoteExplorerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:LogDetective.Desktop.Controls"
+             xmlns:r="clr-namespace:LogDetective.Desktop.ViewModels.Remote"
+             x:Name="Root">
+    <UserControl.Resources>
+        <Style x:Key="Place" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Padding" Value="6,3"/>
+            <Setter Property="Command" Value="{Binding DataContext.Explorer.GoCommand, ElementName=Root}"/>
+            <Setter Property="CommandParameter" Value="{Binding}"/>
+            <Setter Property="ToolTip" Value="{Binding}"/>
+        </Style>
+        <DataTemplate x:Key="PlaceItem"><Button Style="{StaticResource Place}"><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"/></Button></DataTemplate>
+    </UserControl.Resources>
+    <Grid DataContext="{Binding Explorer}">
+        <Grid.InputBindings>
+            <KeyBinding Key="Left" Modifiers="Alt" Command="{Binding BackCommand}"/>
+            <KeyBinding Key="Right" Modifiers="Alt" Command="{Binding ForwardCommand}"/>
+            <KeyBinding Key="Up" Modifiers="Alt" Command="{Binding UpCommand}"/>
+            <KeyBinding Key="F5" Command="{Binding RefreshCommand}"/>
+        </Grid.InputBindings>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+
+        <!-- Address -->
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                <Button Style="{StaticResource IconButton}" controls:Look.Icon="{x:Static controls:Icons.Previous}" Command="{Binding BackCommand}" ToolTip="Back (Alt+Left)" AutomationProperties.Name="Back"/>
+                <Button Style="{StaticResource IconButton}" controls:Look.Icon="{x:Static controls:Icons.Next}" Command="{Binding ForwardCommand}" ToolTip="Forward (Alt+Right)" AutomationProperties.Name="Forward"/>
+                <Button Style="{StaticResource IconButton}" controls:Look.Icon="{x:Static controls:Icons.Up}" Command="{Binding UpCommand}" ToolTip="Directory above (Alt+Up)" AutomationProperties.Name="Directory above"/>
+                <Button Style="{StaticResource IconButton}" controls:Look.Icon="{x:Static controls:Icons.Refresh}" Command="{Binding RefreshCommand}" ToolTip="Refresh (F5)" AutomationProperties.Name="Refresh"/>
+            </StackPanel>
+            <Button DockPanel.Dock="Right" Command="{Binding ToggleFavouriteCommand}" ToolTip="Keep this directory as a favourite, or remove it" AutomationProperties.Name="Favourite">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                        <Setter Property="controls:Look.Icon" Value="{x:Static controls:Icons.Star}"/>
+                        <Style.Triggers><DataTrigger Binding="{Binding IsFavourite}" Value="True"><Setter Property="controls:Look.Icon" Value="{x:Static controls:Icons.StarFilled}"/></DataTrigger></Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+            <TextBox DockPanel.Dock="Right" Style="{StaticResource SearchBox}" Tag="Filter, for example app or *.log" Width="230" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=200}" AutomationProperties.Name="Filter"/>
+            <CheckBox DockPanel.Dock="Right" Content="Only logs" IsChecked="{Binding OnlyLogs}" VerticalAlignment="Center" Margin="8,0"/>
+            <TextBox Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource MonoFont}" AutomationProperties.Name="Directory on the server" ToolTip="Enter opens the directory">
+                <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding GoCommand}" CommandParameter="{Binding Address}"/></TextBox.InputBindings>
+            </TextBox>
+        </DockPanel>
+
+        <StackPanel Grid.Row="1" Margin="0,2,0,6">
+            <ItemsControl ItemsSource="{Binding Crumbs}" Focusable="False" AutomationProperties.Name="Path">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource LinkButton}" Content="{Binding Name}" Command="{Binding DataContext.Explorer.GoCommand, ElementName=Root}" CommandParameter="{Binding Path}" ToolTip="{Binding Path}"/>
+                            <TextBlock Text="›" Style="{StaticResource MutedText}" Margin="4,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Background="{DynamicResource ErrorBannerBrush}" CornerRadius="6" Padding="10,6" Margin="0,4,0,0" Visibility="{Binding Error, Converter={StaticResource NullToVisibility}}">
+                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
+            </Border>
+        </StackPanel>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" MinWidth="110"/><ColumnDefinition Width="6"/><ColumnDefinition Width="5.4*" MinWidth="260"/><ColumnDefinition Width="6"/><ColumnDefinition Width="2.8*" MinWidth="110"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Places and tree -->
+            <Border Style="{StaticResource PanelBorder}">
+                <DockPanel Margin="4">
+                    <Expander DockPanel.Dock="Top" Header="Favourites" IsExpanded="True" Visibility="{Binding Favourites.Count, Converter={StaticResource NonZeroToVisibility}}">
+                        <ItemsControl ItemsSource="{Binding Favourites}" ItemTemplate="{StaticResource PlaceItem}" Focusable="False"/>
+                    </Expander>
+                    <Expander DockPanel.Dock="Top" Header="Recent" Visibility="{Binding Recent.Count, Converter={StaticResource NonZeroToVisibility}}">
+                        <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto" Focusable="False"><ItemsControl ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource PlaceItem}" Focusable="False"/></ScrollViewer>
+                    </Expander>
+                    <TreeView ItemsSource="{Binding Tree}" SelectedItemChanged="OnTreeSelectionChanged" VirtualizingPanel.IsVirtualizing="True" AutomationProperties.Name="Directories">
+                        <TreeView.ItemContainerStyle>
+                            <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                                <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+                            </Style>
+                        </TreeView.ItemContainerStyle>
+                        <TreeView.ItemTemplate>
+                            <HierarchicalDataTemplate DataType="{x:Type r:RemoteTreeNode}" ItemsSource="{Binding Children}"><TextBlock Text="{Binding Name}" Padding="0,2"/></HierarchicalDataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>
+                </DockPanel>
+            </Border>
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
+
+            <!-- Files -->
+            <Border Grid.Column="2" Style="{StaticResource PanelBorder}">
+                <DockPanel>
+                    <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Height="3" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}"/>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="8,3">
+                        <Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding CancelLoadingCommand}" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}"/>
+                        <TextBlock Text="{Binding Status}" Style="{StaticResource MutedText}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                    <Grid>
+                        <DataGrid x:Name="Files" ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}" SelectionMode="Extended" CanUserAddRows="False" CanUserDeleteRows="False"
+                                  MouseDoubleClick="OnRowDoubleClick" PreviewKeyDown="OnFilesKeyDown" AutomationProperties.Name="Files">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="34" MinWidth="34" CanUserResize="False" CanUserSort="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox Style="{StaticResource CheckMark}" IsChecked="{Binding IsChosen, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanChoose}" HorizontalAlignment="Center" AutomationProperties.Name="{Binding Name}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Name" Width="*" MinWidth="130" SortMemberPath="NameKey">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" Style="{StaticResource Glyph}" FontSize="13" Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,0,7,0"/>
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource CellText}" ToolTip="{Binding Entry.Path}"/>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Size" Binding="{Binding Size}" SortMemberPath="SizeKey" Width="78" MinWidth="70" IsReadOnly="True" ElementStyle="{StaticResource CellText}"/>
+                                <DataGridTextColumn Header="Modified" Binding="{Binding ModifiedAt, Converter={StaticResource LocalTime}, ConverterParameter='yyyy-MM-dd HH:mm'}" SortMemberPath="ModifiedAt" Width="124" MinWidth="120" IsReadOnly="True" ElementStyle="{StaticResource CellText}"/>
+                                <DataGridTextColumn Header="Type" Binding="{Binding Kind}" Width="112" MinWidth="90" IsReadOnly="True" ElementStyle="{StaticResource CellText}"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <ContentControl Style="{StaticResource EmptyState}" controls:Look.Icon="{x:Static controls:Icons.Folder}" Tag="Nothing to show" Content="The directory is empty, or the filter hides everything in it.">
+                            <ContentControl.Visibility>
+                                <MultiBinding Converter="{StaticResource EmptyAndIdle}"><Binding Path="Entries.Count"/><Binding Path="IsLoading"/></MultiBinding>
+                            </ContentControl.Visibility>
+                        </ContentControl>
+                    </Grid>
+                </DockPanel>
+            </Border>
+            <GridSplitter Grid.Column="3" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
+
+            <!-- Preview -->
+            <Border Grid.Column="4" Style="{StaticResource PanelBorder}">
+                <Grid>
+                    <DockPanel Margin="8" Visibility="{Binding Preview, Converter={StaticResource NullToVisibility}}">
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding Selected.Name, FallbackValue=''}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding Preview.Note, FallbackValue=''}" Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap"/>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource MutedText}" FontSize="12" Margin="0,0,0,4" Visibility="{Binding Preview.Format, Converter={StaticResource NullToVisibility}, FallbackValue=Collapsed}">
+                            <Run Text="{Binding Preview.Format, Mode=OneWay, FallbackValue=''}"/> <Run Text="{Binding Preview.Encoding, Mode=OneWay, FallbackValue=''}"/>
+                        </TextBlock>
+                        <TextBox Text="{Binding Preview.Text, Mode=OneWay, FallbackValue=''}" Style="{StaticResource CodeBox}" IsReadOnly="True" FontSize="11" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                                 VerticalContentAlignment="Top" Visibility="{Binding Preview.Text, Converter={StaticResource NullToVisibility}, FallbackValue=Collapsed}" AutomationProperties.Name="Preview" TextChanged="OnPreviewChanged"/>
+                    </DockPanel>
+                    <ProgressBar IsIndeterminate="True" Height="3" VerticalAlignment="Top" Visibility="{Binding IsPreviewLoading, Converter={StaticResource BoolToVisibility}}"/>
+                    <TextBlock Text="Select a file to see its last lines" Style="{StaticResource MutedText}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12"
+                               Visibility="{Binding Preview, Converter={StaticResource NullToCollapsed}}"/>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- What the source will read -->
+        <Border Grid.Row="3" Style="{StaticResource PanelBorder}" Margin="0,8,0,0" Padding="10,6">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button Content="Add selected" Command="{Binding ToggleChosenCommand}" CommandParameter="{Binding SelectedItems, ElementName=Files}" ToolTip="Space. Adds the selected rows, or takes them back"/>
+                    <Button controls:Look.Icon="{x:Static controls:Icons.Folder}" Content="Add this directory" Command="{Binding ChooseDirectoryCommand}" ToolTip="All log files in the directory that is shown"/>
+                    <Button Content="Clear" Command="{Binding ClearChosenCommand}" IsEnabled="{Binding HasChosen}"/>
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,7,10,0" FontWeight="SemiBold"><Run Text="Chosen:"/> <Run Text="{Binding Chosen.Count, Mode=OneWay}"/></TextBlock>
+                <ScrollViewer MaxHeight="74" VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <ItemsControl ItemsSource="{Binding Chosen}" Focusable="False" AutomationProperties.Name="Chosen files and directories">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource HoverBrush}" CornerRadius="10" Padding="9,1,2,1" Margin="0,2,6,2" ToolTip="{Binding Details}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Icon}" Style="{StaticResource Glyph}" FontSize="12" Margin="0,0,6,0"/>
+                                        <TextBlock Text="{Binding Path}" FontSize="12" VerticalAlignment="Center"/>
+                                        <Button Style="{StaticResource IconButton}" controls:Look.Icon="{x:Static controls:Icons.Close}" Padding="4,1" Command="{Binding DataContext.Explorer.RemoveChosenCommand, ElementName=Root}" CommandParameter="{Binding}" ToolTip="Take back" AutomationProperties.Name="Take back"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>
