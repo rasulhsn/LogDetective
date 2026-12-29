@@ -109,6 +109,12 @@ WHERE service_count &gt; 1 AND error_count &gt; 0
 ORDER BY duration DESC
 LIMIT 100</code></pre></div>
 
+<p>When the clocks of the services differ and you approved a correction under <a href="guide.html#clocks">Clock Analysis</a>, <code>corrected_timestamp</code> gives the right order. <code>timestamp</code> always stays the original time.</p>
+<div class="code"><pre tabindex="0"><code class="ldql">FROM all_sources
+WHERE service IN ("orders", "payments")
+SELECT timestamp, corrected_timestamp, service, message
+ORDER BY corrected_timestamp</code></pre></div>
+
 <h2 id="sequence">Find a step that is missing</h2>
 <div class="code"><pre tabindex="0"><code class="ldql">FROM all_sources
 SEQUENCE BY correlation_id WITHIN 10s
