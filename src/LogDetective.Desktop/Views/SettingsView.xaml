@@ -94,6 +94,32 @@
                 </StackPanel>
             </Border>
 
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12" DataContext="{Binding Remote}">
+                <StackPanel>
+                    <TextBlock Text="REMOTE SERVERS (SSH/SFTP)" Style="{StaticResource SectionHeader}" Margin="0,0,0,4"/>
+                    <TextBlock Text="Servers whose key you confirmed. A server that shows another key is never connected to without asking you." Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock Text="You have not trusted a server yet." Style="{StaticResource MutedText}" Margin="0,6,0,0" Visibility="{Binding Hosts.Count, Converter={StaticResource ZeroToVisibility}}"/>
+                    <ItemsControl ItemsSource="{Binding Hosts}" Focusable="False" AutomationProperties.Name="Trusted servers">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,6,0,0">
+                                    <Button DockPanel.Dock="Right" Content="Forget…" Command="{Binding DataContext.ForgetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Address}" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding Details}" Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <TextBlock Text="Transferred parts kept on this computer:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBlock Text="{Binding CacheUsage}" Style="{StaticResource MutedText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <Button Content="Delete copies" Command="{Binding ClearCacheCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <Border Style="{StaticResource Card}" Margin="0,0,0,12" DataContext="{Binding Plugins}">
                 <StackPanel>
                     <TextBlock Text="PLUGINS" Style="{StaticResource SectionHeader}" Margin="0,0,0,4"/>

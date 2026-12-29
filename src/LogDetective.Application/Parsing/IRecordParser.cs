@@ -63,7 +63,13 @@ public sealed class ParseContext
 
     public string RecordId(long lineNumber) => $"{InputIndex}:{lineNumber}";
 
-    public string OriginalRecordId(long lineNumber) => $"{InputName}:{lineNumber}";
+    /// <summary>
+    /// Stands between the name of the input and the position in <see cref="OriginalRecordId"/>. A line number is written as
+    /// <c>app.log:12</c>; readers that only know another position say so, because it must not be taken for a line number.
+    /// </summary>
+    public string PositionMark { get; init; } = ":";
+
+    public string OriginalRecordId(long lineNumber) => $"{InputName}{PositionMark}{lineNumber}";
 }
 
 /// <summary>

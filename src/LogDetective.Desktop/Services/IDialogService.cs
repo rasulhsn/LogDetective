@@ -18,4 +18,7 @@ public interface IDialogService
     bool Confirm(string title, string message);
 
     string? Prompt(string title, string label, string? initialValue = null);
+
+    /// <summary>Shows a page in a window and waits until it is closed. True when the user completed it.</summary>
+    bool ShowPage(string title, IDialogPage page);
 }

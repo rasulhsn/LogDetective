@@ -31,6 +31,9 @@ public partial class ArchitectureTests
     [InlineData("Fields", "LogDetective.Application.Relationships")]
     [InlineData("Visualization", "LogDetective.Application.Reporting")]
     [InlineData("Detection", "LogDetective.Application.Reporting")]
+    [InlineData("Remote", "LogDetective.Application.Queries")]
+    [InlineData("Remote", "LogDetective.Application.Workspaces")]
+    [InlineData("Sources", "LogDetective.Application.Remote")]
     public void Lower_layers_do_not_import_higher_ones(string folder, string forbidden)
     {
         var files = Directory.GetFiles(Path.Combine(SourceRoot(), "LogDetective.Application", folder), "*.cs", SearchOption.AllDirectories);

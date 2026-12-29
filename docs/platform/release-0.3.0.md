@@ -27,8 +27,8 @@ Decisions that must hold:
 
 - [x] 1. Architecture review and baseline
 - [x] 2. Clock analysis: engine, corrected timeline, page, tests. Described in `docs/clock-analysis.md`. After this phase: build without warnings, 649 tests passed, 10 skipped
-- [ ] 3. SSH/SFTP: profiles, authentication, host keys, sessions
-- [ ] 4. SSH/SFTP: explorer, reading, live tail, wizard, tests
+- [x] 3. SSH/SFTP: profiles, authentication, host keys, sessions. Described in `docs/remote-files.md`
+- [x] 4. SSH/SFTP: explorer, reading, live tail, wizard, tests. After this phase: build without warnings, 736 tests passed, 10 skipped
 - [ ] 5. Log quality: rule engine and scoring
 - [ ] 6. Log quality: built-in rules
 - [ ] 7. Log quality: pages

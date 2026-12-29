@@ -9,6 +9,7 @@ using LogDetective.Desktop.Controls;
 using LogDetective.Desktop.DependencyInjection;
 using LogDetective.Desktop.Services;
 using LogDetective.Desktop.ViewModels;
+using LogDetective.Desktop.Views;
 using LogDetective.Infrastructure.DependencyInjection;
 using LogDetective.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
@@ -138,6 +139,24 @@ public sealed class UiHost : IDisposable
         return bitmap;
     }
 
+    /// <summary>Opens the window of a dialog page out of sight, as the dialog service does for the user.</summary>
+    public PageWindow OpenPage(string title, IDialogPage page)
+    {
+        var window = new PageWindow(title, page) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, ShowActivated = false };
+        window.Show();
+        return window;
+    }
+
+    /// <summary>Like <see cref="DrawAsync(string)"/> for the window of a dialog page.</summary>
+    public async Task DrawAsync(string name, Window window)
+    {
+        var bitmap = await RenderAsync(1, window);
+        if (Environment.GetEnvironmentVariable("LOGDETECTIVE_SHOTS") is { Length: > 0 } folder)
+        {
+            Save(bitmap, Path.Combine(folder, name + ".png"));
+        }
+    }
+
     /// <summary>Saves a picture of the window with a multiple of its resolution.</summary>
     public async Task SaveAsync(string path, double scale) => Save(await RenderAsync(scale), path);
 
@@ -148,17 +167,18 @@ public sealed class UiHost : IDisposable
         _window.UpdateLayout();
     }
 
-    private async Task<BitmapSource> RenderAsync(double scale)
+    private async Task<BitmapSource> RenderAsync(double scale, Window? other = null)
     {
+        var window = other ?? _window;
         await _dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-        var content = (FrameworkElement)_window.Content;
+        var content = (FrameworkElement)window.Content;
         content.UpdateLayout();
         var bitmap = new RenderTargetBitmap((int)(content.ActualWidth * scale), (int)(content.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
         // The window paints its own background, which is not part of the content.
         var background = new DrawingVisual();
         using (var context = background.RenderOpen())
         {
-            context.DrawRectangle(_window.Background, null, new Rect(content.RenderSize));
+            context.DrawRectangle(window.Background, null, new Rect(content.RenderSize));
         }
 
         bitmap.Render(background);

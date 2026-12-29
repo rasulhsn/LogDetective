@@ -5,6 +5,7 @@ using LogDetective.Desktop.Services;
 using LogDetective.Desktop.ViewModels;
 using LogDetective.Desktop.ViewModels.Definitions;
 using LogDetective.Desktop.ViewModels.Investigation;
+using LogDetective.Desktop.ViewModels.Remote;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LogDetective.Desktop.DependencyInjection;
@@ -35,6 +36,10 @@ public static class DesktopServiceCollectionExtensions
         services.AddSingleton<ErrorAnalysisViewModel>();
         services.AddSingleton<CorrelationViewModel>();
         services.AddSingleton<SourceManagerViewModel>();
+        services.AddSingleton<RemoteSettingsViewModel>();
+        services.AddSingleton<RemoteWizard>();
+        services.AddSingleton<RemoteActivityViewModel>();
+        services.AddSingleton<RemoteStatusRows>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<PluginsViewModel>();
         services.AddSingleton<AnalyticsViewModel>();

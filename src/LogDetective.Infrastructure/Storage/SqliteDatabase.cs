@@ -48,6 +48,28 @@ public sealed class SqliteDatabase
             created_at       TEXT NOT NULL
         );
         """,
+
+        // 2: SSH/SFTP connections
+        """
+        CREATE TABLE remote_profiles (
+            id        TEXT PRIMARY KEY,
+            name      TEXT NOT NULL,
+            document  TEXT NOT NULL
+        );
+        CREATE TABLE remote_locations (
+            profile_id  TEXT NOT NULL REFERENCES remote_profiles (id) ON DELETE CASCADE,
+            path        TEXT NOT NULL,
+            favourite   INTEGER NOT NULL,
+            visited_at  TEXT NOT NULL,
+            PRIMARY KEY (profile_id, path)
+        );
+        CREATE TABLE trusted_hosts (
+            host             TEXT NOT NULL,
+            port             INTEGER NOT NULL,
+            protected_entry  BLOB NOT NULL,
+            PRIMARY KEY (host, port)
+        );
+        """,
     ];
 
     private readonly string _connectionString;

@@ -23,6 +23,9 @@ public sealed class AppPaths : IDataLocations
 
     public string IndexDirectory => Path.Combine(DataDirectory, "index");
 
+    /// <summary>Parts of remote files, kept when a source uses the cache.</summary>
+    public string RemoteCacheDirectory => Path.Combine(DataDirectory, "remote-cache");
+
     public string PluginsDirectory => Path.Combine(DataDirectory, "plugins");
 
     /// <summary>Which plugins the user allowed, with the fingerprint of their files.</summary>

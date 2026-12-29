@@ -11,7 +11,11 @@ public sealed record SourceStarted(string SourceId, string SourceName, QueryPlan
 
 public sealed record EntriesReceived(string SourceId, IReadOnlyList<LogEntry> Entries) : QueryEvent;
 
-public sealed record SourceCompleted(string SourceId, long RecordCount, long ScannedCount, TimeSpan Duration) : QueryEvent;
+public sealed record SourceCompleted(string SourceId, long RecordCount, long ScannedCount, TimeSpan Duration) : QueryEvent
+{
+    /// <summary>Why records of this source may be missing although it was read without an error. Empty when all of it was read.</summary>
+    public IReadOnlyList<string> PartialReasons { get; init; } = [];
+}
 
 public sealed record SourceFailed(
     string SourceId,
@@ -29,8 +33,11 @@ public sealed record QueryCompleted(long TotalRecords, bool LimitReached, bool C
     /// <summary>Texts that a regular expression could not finish checking in time; they were treated as not matching.</summary>
     public long RegexTimeouts { get; init; }
 
+    /// <summary>Sources of which only a part was read, for example the end of large files on a server.</summary>
+    public int PartialSources { get; init; }
+
     /// <summary>True when the result may not contain every matching record.</summary>
-    public bool IsPartial => LimitReached || Cancelled || FailedSources > 0 || RegexTimeouts > 0;
+    public bool IsPartial => LimitReached || Cancelled || FailedSources > 0 || RegexTimeouts > 0 || PartialSources > 0;
 }
 
 public sealed record QueryExecutionOptions

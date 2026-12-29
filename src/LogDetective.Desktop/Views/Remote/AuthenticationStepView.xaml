@@ -1,0 +1,54 @@
+<UserControl x:Class="LogDetective.Desktop.Views.AuthenticationStepView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:LogDetective.Desktop.Controls">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel MaxWidth="620" HorizontalAlignment="Left" MinWidth="420">
+            <TextBlock Text="How do you log in?" Style="{StaticResource CardTitle}"/>
+            <ItemsControl ItemsSource="{Binding Form.Errors}" Style="{StaticResource ProblemList}"/>
+            <RadioButton GroupName="Login" Content="Password" IsChecked="{Binding Form.IsPassword}"/>
+            <RadioButton GroupName="Login" Content="Private key" IsChecked="{Binding Form.IsPrivateKey}"/>
+            <RadioButton GroupName="Login" Content="SSH agent (OpenSSH agent or Pageant)" IsChecked="{Binding Form.IsAgent}"/>
+
+            <StackPanel Visibility="{Binding Form.IsPrivateKey, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="Private key file (OpenSSH, PEM or PuTTY)" Style="{StaticResource FormLabel}"/>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Choose…" Command="{Binding Form.ChooseKeyCommand}"/>
+                    <TextBox Text="{Binding Form.PrivateKeyPath, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Private key file"/>
+                </DockPanel>
+                <TextBlock Text="Only the path is remembered. The key stays where it is and is read when connecting." Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap" Margin="3,2,0,0"/>
+            </StackPanel>
+
+            <StackPanel Visibility="{Binding Form.IsAgent, Converter={StaticResource InverseBoolToVisibility}}">
+                <TextBlock Style="{StaticResource FormLabel}">
+                    <TextBlock.Text>
+                        <Binding Path="Form.IsPrivateKey" Converter="{StaticResource Choose}" ConverterParameter="Passphrase of the key (empty if it has none)|Password"/>
+                    </TextBlock.Text>
+                </TextBlock>
+                <PasswordBox controls:PasswordBoxBinding.Attach="True" controls:PasswordBoxBinding.Secret="{Binding Form.Secret, Mode=TwoWay}" AutomationProperties.Name="Password or passphrase"/>
+                <TextBlock Text="✓ known already. Leave it empty to use it, or type a new one." Style="{StaticResource MutedText}" FontSize="12" Margin="3,2,0,0"
+                           Visibility="{Binding Form.HasKnownSecret, Converter={StaticResource BoolToVisibility}}"/>
+                <CheckBox Content="Keep it on this computer" IsChecked="{Binding Form.KeepSecret}" Margin="2,10,0,0"/>
+                <TextBlock Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap" Margin="28,0,0,0"
+                           Text="Protected by Windows for your account. It is never part of a workspace, an export, a report or the application's logs. Without this it is forgotten when Log Detective closes."/>
+            </StackPanel>
+
+            <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="3,8,0,0" Visibility="{Binding Form.IsAgent, Converter={StaticResource BoolToVisibility}}"
+                       Text="The agent signs in for you with the keys it holds. Log Detective never sees a key. The agent must be running before you connect."/>
+
+            <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                <Button controls:Look.Icon="{x:Static controls:Icons.Link}" Content="Test connection" Command="{Binding TestCommand}"/>
+                <Button Content="Cancel" Command="{Binding TestCancelCommand}" Visibility="{Binding IsTesting, Converter={StaticResource BoolToVisibility}}"/>
+                <ProgressBar IsIndeterminate="True" Width="90" Height="4" Margin="10,0" Visibility="{Binding IsTesting, Converter={StaticResource BoolToVisibility}}"/>
+            </StackPanel>
+            <TextBlock Text="{Binding TestResult}" TextWrapping="Wrap" Margin="3,6,0,0" AutomationProperties.LiveSetting="Polite">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{DynamicResource SeverityErrorBrush}"/>
+                        <Style.Triggers><DataTrigger Binding="{Binding TestSucceeded}" Value="True"><Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/></DataTrigger></Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

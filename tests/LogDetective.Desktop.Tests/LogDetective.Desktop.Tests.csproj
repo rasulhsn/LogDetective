@@ -13,6 +13,8 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="NSubstitute" />
+    <PackageReference Include="Microsoft.DevTunnels.Ssh" />
+    <PackageReference Include="Microsoft.DevTunnels.Ssh.Tcp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\LogDetective.Desktop\LogDetective.Desktop.csproj" />
@@ -24,6 +26,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\benchmarks\LogDetective.Benchmarks\Dataset.cs" Link="Dataset.cs" />
+    <Compile Include="..\LogDetective.Infrastructure.Tests\Remote\TestSftpServer.cs" Link="TestSftpServer.cs" />
+    <Compile Include="..\LogDetective.Infrastructure.Tests\Remote\VirtualFiles.cs" Link="VirtualFiles.cs" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

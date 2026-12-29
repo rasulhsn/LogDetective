@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
+using LogDetective.Application.Abstractions;
 using LogDetective.Application.Common;
 using LogDetective.Application.Masking;
 using LogDetective.Application.Search;
@@ -94,6 +96,7 @@ public sealed class QueryOrchestrator(
             stopwatch.Elapsed)
         {
             RegexTimeouts = run.RegexTimeouts,
+            PartialSources = run.PartialSources,
         };
     }
 
@@ -124,6 +127,7 @@ public sealed class QueryOrchestrator(
         var planned = PlanFor(source, query);
         LocalQueryFilter? filter = null;
         var batch = new List<LogEntry>(options.BatchSize);
+        var partial = new ConcurrentQueue<string>();
 
         // Each source has its own token: a failure or timeout here never cancels the other sources.
         using var sourceCts = CancellationTokenSource.CreateLinkedTokenSource(run.RunToken);
@@ -160,7 +164,10 @@ public sealed class QueryOrchestrator(
 
                 var lastFlush = Stopwatch.StartNew();
 
-                await foreach (var entry in connector.QueryAsync(source.Id, source.Configuration, planned.RemoteQuery, token))
+                var records = connector is IPartialReadConnector reader
+                    ? reader.QueryAsync(source.Id, source.Configuration, planned.RemoteQuery, partial.Enqueue, token)
+                    : connector.QueryAsync(source.Id, source.Configuration, planned.RemoteQuery, token);
+                await foreach (var entry in records)
                 {
                     scanned++;
                     if (filter is not null && !filter.Matches(entry))
@@ -186,7 +193,7 @@ public sealed class QueryOrchestrator(
                     }
                 }
 
-                await FinishAsync(new SourceCompleted(source.Id, received, scanned, stopwatch.Elapsed));
+                await FinishAsync(Completed());
             }
             finally
             {
@@ -195,7 +202,7 @@ public sealed class QueryOrchestrator(
         }
         catch (OperationCanceledException) when (run.LimitReached && !run.UserToken.IsCancellationRequested)
         {
-            await FinishAsync(new SourceCompleted(source.Id, received, scanned, stopwatch.Elapsed));
+            await FinishAsync(Completed());
         }
         catch (OperationCanceledException) when (sourceCts.IsCancellationRequested && !run.RunToken.IsCancellationRequested)
         {
@@ -224,6 +231,16 @@ public sealed class QueryOrchestrator(
             run.AddRegexTimeouts(filter?.RegexTimeouts ?? 0);
         }
 
+        SourceCompleted Completed()
+        {
+            if (!partial.IsEmpty)
+            {
+                run.MarkPartial();
+            }
+
+            return new SourceCompleted(source.Id, received, scanned, stopwatch.Elapsed) { PartialReasons = [.. partial.Select(SensitiveDataDetector.Mask)] };
+        }
+
         // However a source ends, the records it has already counted are delivered before the end is reported.
         async Task FinishAsync(QueryEvent end)
         {
@@ -250,6 +267,7 @@ public sealed class QueryOrchestrator(
         private int _failed;
         private int _limitReached;
         private long _regexTimeouts;
+        private int _partial;
 
         public ChannelWriter<QueryEvent> Writer => writer;
 
@@ -290,6 +308,10 @@ public sealed class QueryOrchestrator(
         }
 
         public void MarkFailed() => Interlocked.Increment(ref _failed);
+
+        public int PartialSources => Volatile.Read(ref _partial);
+
+        public void MarkPartial() => Interlocked.Increment(ref _partial);
 
         public void AddRegexTimeouts(long count) => Interlocked.Add(ref _regexTimeouts, count);
 

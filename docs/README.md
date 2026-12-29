@@ -5,6 +5,7 @@
 | install the application and open the first log | [Getting started](getting-started.md) |
 | learn what every page does | [User guide](user-guide.md) |
 | connect a database, Loki, Elasticsearch, Docker, Kubernetes… | [Sources](sources.md) |
+| read log files on a server | [Remote files over SSH/SFTP](remote-files.md) |
 | read a format that is not recognised | [Log formats and parser profiles](formats.md) |
 | write queries | [LDQL cookbook](ldql-cookbook.md), [LDQL reference](platform/ldql.md) |
 | add a source, a format or a check | [Extending Log Detective](extending.md), [Plugin rules](platform/plugins.md) |

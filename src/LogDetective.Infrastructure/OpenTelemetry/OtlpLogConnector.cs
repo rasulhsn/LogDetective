@@ -137,7 +137,7 @@ public sealed class OtlpLogConnector(TimeProvider time) : ILiveTailConnector, IC
         {
             var input = inputs[index];
             var origin = new Dictionary<string, object?> { ["log.file.name"] = input.DisplayName, ["log.file.path"] = input.PhysicalPath };
-            using var reader = new LineReader(input.Open(), Encoding.UTF8, MaxMessageChars);
+            using var reader = new LineReader(await input.OpenAsync(cancellationToken), Encoding.UTF8, MaxMessageChars);
             var line = 0L;
             StringBuilder? document = null;
             while (await reader.ReadLineAsync(cancellationToken) is { } text)

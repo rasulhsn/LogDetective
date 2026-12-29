@@ -13,7 +13,8 @@ public sealed record PreparedInput(
     bool IsJsonArray,
     IReadOnlyList<string> FirstLines)
 {
-    private const int SampleBytes = 64 * 1024;
+    /// <summary>How much of an input is looked at.</summary>
+    public const int SampleBytes = 64 * 1024;
 
     /// <summary>Reads a bounded sample of the input once and decides its encoding and parser.</summary>
     public static async Task<PreparedInput> PrepareAsync(
@@ -21,12 +22,17 @@ public sealed record PreparedInput(
     {
         var buffer = new byte[SampleBytes];
         int read;
-        await using (var stream = input.Open())
+        await using (var stream = await input.OpenAsync(cancellationToken))
         {
             read = await stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken);
         }
 
-        var sample = buffer.AsSpan(0, read);
+        return Decide(input, buffer.AsSpan(0, read), configuration);
+    }
+
+    /// <summary>Decides encoding and parser from the first bytes of the input.</summary>
+    public static PreparedInput Decide(LogInput input, ReadOnlySpan<byte> sample, LogSourceConfiguration configuration)
+    {
         var detected = EncodingDetector.Detect(sample);
         var encodingSetting = configuration.Get(FileSourceSettings.Encoding);
         // A byte order mark states the encoding, so it counts more than the setting.
@@ -37,7 +43,7 @@ public sealed record PreparedInput(
         }
 
         var text = detected.Encoding.GetString(sample[detected.PreambleLength..]);
-        var lines = SplitSampleLines(text, complete: read < SampleBytes);
+        var lines = SplitSampleLines(text, complete: sample.Length < SampleBytes);
         var isJsonArray = text.TrimStart().StartsWith('[') && Path.GetExtension(input.LogicalName)
             .Equals(".json", StringComparison.OrdinalIgnoreCase);
 
@@ -54,7 +60,8 @@ public sealed record PreparedInput(
         return new PreparedInput(input, detected, detection, isJsonArray, lines);
     }
 
-    public LineReader OpenReader(int maxLineChars) => new(Input.Open(), Encoding.Encoding, maxLineChars);
+    public async ValueTask<LineReader> OpenReaderAsync(int maxLineChars, CancellationToken cancellationToken) =>
+        new(await Input.OpenAsync(cancellationToken), Encoding.Encoding, maxLineChars);
 
     private static List<string> SplitSampleLines(string text, bool complete)
     {

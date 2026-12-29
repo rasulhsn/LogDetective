@@ -6,10 +6,12 @@ using LogDetective.Application.Abstractions;
 using LogDetective.Application.Settings;
 using LogDetective.Desktop.Navigation;
 using LogDetective.Desktop.Services;
+using LogDetective.Desktop.ViewModels.Remote;
 
 namespace LogDetective.Desktop.ViewModels;
 
-public sealed partial class SettingsViewModel(SettingsState settings, IDataLocations paths, PluginsViewModel plugins, IIndexStorage indexes) : ObservableObject, INavigationAware
+public sealed partial class SettingsViewModel(
+    SettingsState settings, IDataLocations paths, PluginsViewModel plugins, IIndexStorage indexes, RemoteSettingsViewModel remote) : ObservableObject, INavigationAware
 {
     public IReadOnlyList<AppTheme> Themes { get; } = Enum.GetValues<AppTheme>();
 
@@ -42,6 +44,8 @@ public sealed partial class SettingsViewModel(SettingsState settings, IDataLocat
 
     public PluginsViewModel Plugins => plugins;
 
+    public RemoteSettingsViewModel Remote => remote;
+
     public void OnNavigatedTo()
     {
         var s = settings.Current;
@@ -56,6 +60,7 @@ public sealed partial class SettingsViewModel(SettingsState settings, IDataLocat
         WarnBeforeSensitiveExport = s.WarnBeforeSensitiveExport;
         Masking.Load(s.Masking);
         plugins.Load();
+        _ = remote.LoadAsync();
         Message = null;
     }
 

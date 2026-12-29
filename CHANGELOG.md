@@ -5,6 +5,13 @@
 ### Added
 - **Clock Analysis** (`Ctrl+L`): offsets, drift, sudden changes and time zones between services, with ranges and evidence levels, and a corrected timeline that never changes the records
 - LDQL field `corrected_timestamp`
+- **Remote files over SSH/SFTP**: a wizard with host key verification, a file explorer with preview, reading only the end of large files, and a live tail that survives rotation and lost connections and marks what it cannot prove. Passwords, private keys and SSH agents
+
+### Changed
+- A result that was read only in part is marked as partial on every page that uses it
+
+### Fixed
+- One record could still appear after a live tail was paused
 
 ## 0.2.0 (28 December 2026)
 

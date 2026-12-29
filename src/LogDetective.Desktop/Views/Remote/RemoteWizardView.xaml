@@ -1,0 +1,94 @@
+<UserControl x:Class="LogDetective.Desktop.Views.RemoteWizardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:LogDetective.Desktop.Controls"
+             xmlns:views="clr-namespace:LogDetective.Desktop.Views"
+             xmlns:r="clr-namespace:LogDetective.Desktop.ViewModels.Remote">
+    <UserControl.Resources>
+        <!-- The views of all steps stay alive, so going back finds everything as it was left. -->
+        <Style x:Key="StepPanel" TargetType="FrameworkElement">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="controls:Motion.RevealWhenShown" Value="True"/>
+        </Style>
+    </UserControl.Resources>
+    <DockPanel>
+        <!-- Steps -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="20,12">
+            <ItemsControl ItemsSource="{Binding Steps}" Focusable="False" AutomationProperties.Name="Steps">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel>
+                            <Border x:Name="Circle" DockPanel.Dock="Left" Width="24" Height="24" CornerRadius="12" Background="{DynamicResource HoverBrush}" Margin="0,0,8,0">
+                                <TextBlock x:Name="Mark" Text="{Binding Number}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold"/>
+                            </Border>
+                            <TextBlock x:Name="Title" Text="{Binding Title}" VerticalAlignment="Center" Foreground="{DynamicResource MutedForegroundBrush}" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsDone}" Value="True"><Setter TargetName="Mark" Property="Text" Value="✓"/></DataTrigger>
+                            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                <Setter TargetName="Circle" Property="Background" Value="{DynamicResource AccentFillBrush}"/>
+                                <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/>
+                                <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
+                                <Setter TargetName="Title" Property="FontWeight" Value="SemiBold"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+
+        <!-- Buttons -->
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="20,10">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Back" Command="{Binding BackCommand}" MinWidth="86"/>
+                    <Button Content="{Binding NextText}" Command="{Binding NextCommand}" Style="{StaticResource AccentButton}" MinWidth="110" IsDefault="True"/>
+                    <Button Content="Cancel" Command="{Binding CloseCommand}" MinWidth="86" Margin="10,2,2,2"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Static controls:Icons.Shield}" Style="{StaticResource Glyph}" Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,0,8,0"/>
+                    <TextBlock Text="Files on the server are only read. Nothing is written, changed or run there." Style="{StaticResource MutedText}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Margin="20,14">
+            <views:ConnectionStepView>
+                <views:ConnectionStepView.Style>
+                    <Style TargetType="views:ConnectionStepView" BasedOn="{StaticResource StepPanel}">
+                        <Style.Triggers><DataTrigger Binding="{Binding Step}" Value="{x:Static r:WizardStep.Connection}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                    </Style>
+                </views:ConnectionStepView.Style>
+            </views:ConnectionStepView>
+            <views:AuthenticationStepView>
+                <views:AuthenticationStepView.Style>
+                    <Style TargetType="views:AuthenticationStepView" BasedOn="{StaticResource StepPanel}">
+                        <Style.Triggers><DataTrigger Binding="{Binding Step}" Value="{x:Static r:WizardStep.Authentication}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                    </Style>
+                </views:AuthenticationStepView.Style>
+            </views:AuthenticationStepView>
+            <views:HostStepView>
+                <views:HostStepView.Style>
+                    <Style TargetType="views:HostStepView" BasedOn="{StaticResource StepPanel}">
+                        <Style.Triggers><DataTrigger Binding="{Binding Step}" Value="{x:Static r:WizardStep.Host}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                    </Style>
+                </views:HostStepView.Style>
+            </views:HostStepView>
+            <views:RemoteExplorerView>
+                <views:RemoteExplorerView.Style>
+                    <Style TargetType="views:RemoteExplorerView" BasedOn="{StaticResource StepPanel}">
+                        <Style.Triggers><DataTrigger Binding="{Binding Step}" Value="{x:Static r:WizardStep.Files}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                    </Style>
+                </views:RemoteExplorerView.Style>
+            </views:RemoteExplorerView>
+            <views:ReadingStepView>
+                <views:ReadingStepView.Style>
+                    <Style TargetType="views:ReadingStepView" BasedOn="{StaticResource StepPanel}">
+                        <Style.Triggers><DataTrigger Binding="{Binding Step}" Value="{x:Static r:WizardStep.Reading}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                    </Style>
+                </views:ReadingStepView.Style>
+            </views:ReadingStepView>
+        </Grid>
+    </DockPanel>
+</UserControl>

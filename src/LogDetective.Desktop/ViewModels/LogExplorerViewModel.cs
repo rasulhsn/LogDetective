@@ -17,6 +17,7 @@ using LogDetective.Application.Sources;
 using LogDetective.Desktop.Converters;
 using LogDetective.Desktop.Navigation;
 using LogDetective.Desktop.Services;
+using LogDetective.Desktop.ViewModels.Remote;
 using LogDetective.Domain.Analysis;
 using LogDetective.Domain.Logs;
 using LogDetective.Domain.Queries;
@@ -59,7 +60,19 @@ public sealed partial class SourceRunStatus : ObservableObject
 
     [ObservableProperty]
     private string? planDetails;
+
+    /// <summary>For remote sources: how much was transferred, and how fast.</summary>
+    [ObservableProperty]
+    private string? transfer;
+
+    /// <summary>True when the state says how the source ended and must not be replaced by what its connection does.</summary>
+    public bool IsFinished { get; private set; }
+
+    public void Finish(string finalState, StatusKind result, string? details) => (IsFinished, State, Kind, Message) = (true, finalState, result, details);
 }
+
+/// <summary>A point in a live view where the records may not be continuous.</summary>
+public sealed record ContinuityMark(DateTimeOffset Time, string Source, string Message);
 
 public sealed record TimeRangeOption(string Key, string DisplayName)
 {
@@ -77,6 +90,7 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
     private readonly ResultsStore _results;
     private readonly IDialogService _dialogs;
     private readonly NavigationService _navigation;
+    private readonly RemoteStatusRows _remote;
     private readonly ILogger<LogExplorerViewModel> _logger;
 
     private CancellationTokenSource? _tailCts;
@@ -92,6 +106,7 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
         ResultsStore results,
         IDialogService dialogs,
         NavigationService navigation,
+        RemoteStatusRows remote,
         ILogger<LogExplorerViewModel> logger)
     {
         _orchestrator = orchestrator;
@@ -103,6 +118,7 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
         _results = results;
         _dialogs = dialogs;
         _navigation = navigation;
+        _remote = remote;
         _logger = logger;
         selectedTimeRange = settings.Current.DefaultTimeRange;
     }
@@ -110,6 +126,9 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
     public ObservableCollection<LogEntry> Entries => _results.Entries;
 
     public ObservableCollection<SourceRunStatus> SourceStatuses { get; } = [];
+
+    /// <summary>Gaps, possible duplicates and uncertain ranges of the live view, newest first.</summary>
+    public ObservableCollection<ContinuityMark> ContinuityMarks { get; } = [];
 
     public IReadOnlyList<TimeRangeOption> TimeRanges { get; } =
         QueryDefinitionMapper.RelativeRanges.Select(r => new TimeRangeOption(r.Key, r.DisplayName)).ToList();
@@ -238,6 +257,7 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
 
         _results.Reset();
         SourceStatuses.Clear();
+        ContinuityMarks.Clear();
         ResultCount = 0;
         BannerText = null;
         SelectedEntry = null;
@@ -248,6 +268,8 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
         var stopwatch = Stopwatch.StartNew();
         var sinceYield = Stopwatch.StartNew();
         var plans = new List<QueryPlan>();
+        var partial = new List<string>();
+        _ = _remote.FollowAsync(SourceStatuses, () => IsRunning);
         try
         {
             await foreach (var evt in _orchestrator.ExecuteAsync(sources, query, cancellationToken))
@@ -289,34 +311,31 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
                         break;
 
                     case SourceCompleted completed when Status(completed.SourceId) is { } row:
-                        row.State = "Done";
-                        row.Kind = StatusKind.Success;
-                        row.Message = completed.ScannedCount != completed.RecordCount
+                        var summary = completed.ScannedCount != completed.RecordCount
                             ? $"matched of {completed.ScannedCount:N0} scanned · {Format(completed.Duration)}"
                             : $"in {Format(completed.Duration)}";
+                        partial.AddRange(completed.PartialReasons);
+                        row.Finish(completed.PartialReasons.Count > 0 ? "Read in part" : "Done", completed.PartialReasons.Count > 0 ? StatusKind.Warning : StatusKind.Success,
+                            string.Join(Environment.NewLine, [summary, .. completed.PartialReasons]));
                         break;
 
                     case SourceFailed failed:
                         var failedRow = Status(failed.SourceId);
                         if (failedRow is not null)
                         {
-                            failedRow.State = $"Failed ({failed.Category})";
-                            failedRow.Kind = StatusKind.Error;
-                            failedRow.Message = $"{failed.Message} {failed.SuggestedAction}" +
-                                                (failed.RecordsReceived > 0 ? $" {failed.RecordsReceived:N0} records were received before the failure." : string.Empty);
+                            failedRow.Finish($"Failed ({failed.Category})", StatusKind.Error, $"{failed.Message} {failed.SuggestedAction}" +
+                                (failed.RecordsReceived > 0 ? $" {failed.RecordsReceived:N0} records were received before the failure." : string.Empty));
                         }
 
                         ShowBanner($"Source '{failed.SourceName}' failed: {failed.Message}", StatusKind.Error);
                         break;
 
                     case SourceCancelled cancelled when Status(cancelled.SourceId) is { } cancelledRow:
-                        cancelledRow.State = "Cancelled";
-                        cancelledRow.Kind = StatusKind.Warning;
-                        cancelledRow.Message = "received before cancellation";
+                        cancelledRow.Finish("Cancelled", StatusKind.Warning, "received before cancellation");
                         break;
 
                     case QueryCompleted done:
-                        Complete(done);
+                        Complete(done, partial);
                         break;
                 }
             }
@@ -350,7 +369,7 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
         SelectedEntry = selected;
     }
 
-    private void Complete(QueryCompleted done)
+    private void Complete(QueryCompleted done, IReadOnlyList<string> partial)
     {
         DurationText = Format(done.Duration);
         if (done.Cancelled)
@@ -377,6 +396,15 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
             _results.Accuracy = ResultAccuracy.Partial;
             _results.AccuracyReason = $"The regular expression took too long on {done.RegexTimeouts:N0} texts, which were treated as not matching.";
             SetStatus($"{done.TotalRecords:N0} records, but results are incomplete. {_results.AccuracyReason}", StatusKind.Warning);
+        }
+        else if (done.PartialSources > 0)
+        {
+            // Often wanted, because reading only the end of remote files is the usual setting. It still has to be said.
+            _results.Accuracy = ResultAccuracy.Partial;
+            _results.AccuracyReason = $"{CountedConverter.Of(done.PartialSources, "source")} read in part. {string.Join(" ", partial.Take(3))}" +
+                                      (partial.Count > 3 ? $" There are {partial.Count - 3:N0} more notes." : string.Empty);
+            SetStatus($"{CountedConverter.Of(done.TotalRecords, "record")} from a part of the logs. {CountedConverter.Of(done.PartialSources, "source")} read in part.", StatusKind.Warning);
+            ShowBanner(_results.AccuracyReason, StatusKind.Warning);
         }
         else
         {
@@ -420,8 +448,9 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
         _results.Reset();
         _results.IsLiveTail = true;
         _results.Accuracy = ResultAccuracy.Partial;
-        _results.AccuracyReason = "Live tail shows new records only.";
+        _results.AccuracyReason = LiveReason;
         SourceStatuses.Clear();
+        ContinuityMarks.Clear();
         ResultCount = 0;
         IsTailing = true;
         IsTailPaused = false;
@@ -456,11 +485,12 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
                 }
                 catch (Exception ex)
                 {
-                    await channel.Writer.WriteAsync((source.Id, new TailNotice(source.Id, ex.Message, TailNoticeKind.FileMissing)), CancellationToken.None);
+                    await channel.Writer.WriteAsync((source.Id, new TailNotice(source.Id, SensitiveDataDetector.Mask(ex.Message), TailNoticeKind.Stopped)), CancellationToken.None);
                 }
             }, token);
         }
 
+        _ = _remote.FollowAsync(SourceStatuses, () => IsTailing);
         var cap = Math.Max(1_000, _settings.Current.MaxResults);
         try
         {
@@ -469,6 +499,9 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
                 // While paused the reader stops pulling; the bounded channel then stops the file readers (no data loss).
                 await gate.WaitAsync(token);
                 var first = await channel.Reader.ReadAsync(token);
+
+                // The view can have been paused while this was waiting for a record.
+                await gate.WaitAsync(token);
                 var added = HandleTailEvent(first.SourceId, first.Event, filter);
                 while (added < 500 && !gate.IsPaused && channel.Reader.TryRead(out var next))
                 {
@@ -514,16 +547,37 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
                 return 1;
             case TailNotice notice when Status(sourceId) is { } noticeRow:
                 noticeRow.Message = notice.Message;
-                noticeRow.Kind = notice.Kind == TailNoticeKind.FileMissing ? StatusKind.Warning : StatusKind.Running;
+                noticeRow.Kind = notice.Kind is TailNoticeKind.Info or TailNoticeKind.Rotated or TailNoticeKind.Reconnected ? StatusKind.Running : StatusKind.Warning;
+                if (notice.Kind is TailNoticeKind.Gap or TailNoticeKind.Truncated or TailNoticeKind.PossibleDuplicate or TailNoticeKind.Uncertain or TailNoticeKind.Stopped)
+                {
+                    AddContinuityMark(new ContinuityMark(DateTimeOffset.Now, noticeRow.SourceName, notice.Message));
+                }
+
                 return 0;
             default:
                 return 0;
         }
     }
 
+    private const string LiveReason = "Live tail shows new records only.";
+    private const int MaxContinuityMarks = 100;
+
+    private void AddContinuityMark(ContinuityMark mark)
+    {
+        ContinuityMarks.Insert(0, mark);
+        if (ContinuityMarks.Count > MaxContinuityMarks)
+        {
+            ContinuityMarks.RemoveAt(MaxContinuityMarks);
+        }
+
+        // Every analysis of these records shows this reason, so a gap is not forgotten on another page.
+        _results.AccuracyReason = $"{LiveReason} There are {ContinuityMarks.Count:N0} place(s) where records may be missing or repeated.";
+    }
+
     [RelayCommand]
     private void PauseTail()
     {
+        _remote.SetPaused(SourceStatuses, true);
         _tailGate?.Pause();
         IsTailPaused = true;
         SetStatus("Tail paused. New records are held back until you resume.", StatusKind.Warning);
@@ -532,6 +586,7 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
     [RelayCommand]
     private void ResumeTail()
     {
+        _remote.SetPaused(SourceStatuses, false);
         _tailGate?.Resume();
         IsTailPaused = false;
         SetStatus("Following…", StatusKind.Running);

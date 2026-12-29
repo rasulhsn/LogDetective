@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
-using System.Text.Json;
 using System.Threading.Channels;
 using LogDetective.Application.Abstractions;
 using LogDetective.Application.Common;
@@ -27,6 +26,7 @@ public sealed class FileLogConnector(
     : ILiveTailConnector, IConfigurableConnector, ISourceIndexer
 {
     private readonly IndexedFileReader _indexed = new(indexes, options);
+    private readonly RecordReader _records = new(parsers, options);
 
     public string? SecurityNotice => null;
 
@@ -107,6 +107,14 @@ public sealed class FileLogConnector(
             }
         }
 
+        errors.AddRange(ValidateParsing(configuration));
+        return errors;
+    }
+
+    /// <summary>Checks the settings that are about the content of files and not about where they are.</summary>
+    internal IReadOnlyList<string> ValidateParsing(LogSourceConfiguration configuration)
+    {
+        var errors = new List<string>();
         var parser = configuration.Get(FileSourceSettings.Parser);
         if (parser is not null && !parsers.IsKnown(parser) && parser != "json")
         {
@@ -139,13 +147,13 @@ public sealed class FileLogConnector(
         return errors;
     }
 
-    public Task<ConnectionTestResult> TestConnectionAsync(LogSourceConfiguration configuration, CancellationToken cancellationToken)
+    public async Task<ConnectionTestResult> TestConnectionAsync(LogSourceConfiguration configuration, CancellationToken cancellationToken)
     {
         var stopwatch = Stopwatch.StartNew();
         var errors = ValidateConfiguration(configuration);
         if (errors.Count > 0)
         {
-            return Task.FromResult(ConnectionTestResult.Failed(string.Join(" ", errors), stopwatch.Elapsed));
+            return ConnectionTestResult.Failed(string.Join(" ", errors), stopwatch.Elapsed);
         }
 
         try
@@ -154,17 +162,17 @@ public sealed class FileLogConnector(
             foreach (var input in inputs)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                using var stream = input.Open();
+                await using var stream = await input.OpenAsync(cancellationToken);
                 _ = stream.ReadByte();
             }
 
             var size = inputs.Select(i => i.PhysicalPath).Distinct().Sum(p => new FileInfo(p).Length);
-            return Task.FromResult(ConnectionTestResult.Ok(
-                $"{inputs.Count} readable input(s), {FormatSize(size)} on disk.", stopwatch.Elapsed));
+            return ConnectionTestResult.Ok(
+                $"{inputs.Count} readable input(s), {ByteText.Format(size)} on disk.", stopwatch.Elapsed);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            return Task.FromResult(ConnectionTestResult.Failed(ex.Message, stopwatch.Elapsed));
+            return ConnectionTestResult.Failed(ex.Message, stopwatch.Elapsed);
         }
     }
 
@@ -267,17 +275,7 @@ public sealed class FileLogConnector(
     {
         var context = CreateContext(sourceId, index, prepared.Input, configuration);
 
-        if (prepared.IsJsonArray)
-        {
-            await foreach (var entry in ReadJsonArrayAsync(prepared, context, cancellationToken))
-            {
-                yield return entry;
-            }
-
-            yield break;
-        }
-
-        if (prepared.Input.IsTailable)
+        if (prepared.Input.IsTailable && !prepared.IsJsonArray)
         {
             await foreach (var entry in _indexed.ReadAsync(Reading(prepared, context, configuration), hints, cancellationToken))
             {
@@ -287,23 +285,9 @@ public sealed class FileLogConnector(
             yield break;
         }
 
-        var parser = parsers.Create(prepared.Format, configuration.Get(FileSourceSettings.RecordStartPattern));
-        var aggregator = new MultilineAggregator(parser, options.MaxRecordLines, options.MaxRecordChars);
-        using var reader = prepared.OpenReader(options.MaxRecordChars + 1);
-        long lineNumber = 0;
-        while (await reader.ReadLineAsync(cancellationToken) is { } line)
+        await foreach (var entry in _records.ReadAsync(prepared, context, configuration, cancellationToken))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            lineNumber++;
-            if (aggregator.Push(line, lineNumber) is { } record && parser.Parse(record, context) is { } entry)
-            {
-                yield return entry;
-            }
-        }
-
-        if (aggregator.Flush() is { } last && parser.Parse(last, context) is { } lastEntry)
-        {
-            yield return lastEntry;
+            yield return entry;
         }
     }
 
@@ -341,61 +325,13 @@ public sealed class FileLogConnector(
         public void Report(long value) => report(value);
     }
 
-    private static async IAsyncEnumerable<LogEntry> ReadJsonArrayAsync(
-        PreparedInput prepared,
-        ParseContext context,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+    private ParseContext CreateContext(string sourceId, int index, LogInput input, LogSourceConfiguration configuration) =>
+        CreateContext(sourceId, index, input, configuration, null);
+
+    /// <param name="positionMark">See <see cref="ParseContext.PositionMark"/>; null when positions are line numbers.</param>
+    internal ParseContext CreateContext(string sourceId, int index, LogInput input, LogSourceConfiguration configuration, string? positionMark) => new()
     {
-        await using var stream = prepared.Input.Open();
-        long index = 0;
-        var elements = JsonSerializer.DeserializeAsyncEnumerable<JsonElement>(stream, cancellationToken: cancellationToken);
-        await using var enumerator = elements.GetAsyncEnumerator(cancellationToken);
-        while (true)
-        {
-            JsonElement element = default;
-            JsonException? failure = null;
-            var hasNext = false;
-            try
-            {
-                hasNext = await enumerator.MoveNextAsync();
-                if (hasNext)
-                {
-                    element = enumerator.Current;
-                }
-            }
-            catch (JsonException ex)
-            {
-                failure = ex;
-            }
-
-            if (failure is not null)
-            {
-                // The array is broken from here on; report it as a malformed record and stop this input.
-                yield return new LogEntry
-                {
-                    RecordId = context.RecordId(index + 1),
-                    SourceId = context.SourceId,
-                    Body = $"JSON array could not be read beyond element {index}: {failure.Message}",
-                    ObservedTimestamp = context.ObservedAt,
-                    Resource = context.Resource,
-                    ParseDiagnostic = failure.Message,
-                };
-                yield break;
-            }
-
-            if (!hasNext)
-            {
-                yield break;
-            }
-
-            index++;
-            yield return JsonRecordNormalizer.Normalize(
-                element, element.GetRawText(), context.RecordId(index), $"{context.InputName}[{index - 1}]", context);
-        }
-    }
-
-    private ParseContext CreateContext(string sourceId, int index, LogInput input, LogSourceConfiguration configuration) => new()
-    {
+        PositionMark = positionMark ?? ":",
         SourceId = sourceId,
         InputIndex = index,
         InputName = input.DisplayName,
@@ -437,12 +373,4 @@ public sealed class FileLogConnector(
             throw new LogSourceException(SourceErrorCategory.Parsing, $"Archive could not be read: {ex.Message}", inner: ex);
         }
     }
-
-    private static string FormatSize(long bytes) => bytes switch
-    {
-        < 1024 => $"{bytes} B",
-        < 1024 * 1024 => $"{bytes / 1024.0:F1} KB",
-        < 1024L * 1024 * 1024 => $"{bytes / (1024.0 * 1024):F1} MB",
-        _ => $"{bytes / (1024.0 * 1024 * 1024):F2} GB",
-    };
 }

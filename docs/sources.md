@@ -8,6 +8,7 @@ connection** and then **Save**. **Browse…** lists what the server offers: tabl
 | Source | Search | Live tail | Without a time range |
 |---|---|---|---|
 | [Files](#files) | yes | yes | everything |
+| [Remote files over SSH/SFTP](remote-files.md) | yes | yes | the end of every file |
 | [SQL Server, PostgreSQL](#sql-server-and-postgresql) | yes | no | last 24 hours |
 | [Grafana Loki](#grafana-loki) | yes | yes | last 24 hours |
 | [Elasticsearch, OpenSearch](#elasticsearch-and-opensearch) | yes | no | last 24 hours |

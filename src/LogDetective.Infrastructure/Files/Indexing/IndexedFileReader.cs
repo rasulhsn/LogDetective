@@ -25,7 +25,7 @@ internal sealed class IndexedFileReader(FileIndexStore store, FileConnectorOptio
     /// <param name="hints">Conditions checked later for every record; records that cannot meet them may be left out. Null reads everything.</param>
     public async IAsyncEnumerable<LogEntry> ReadAsync(FileReading reading, LogQuery? hints, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        await using var source = (FileStream)reading.Input.Input.Open();
+        await using var source = reading.Input.Input.OpenLocal();
         using var index = Open(source, reading);
         if (index is not null)
         {
@@ -54,7 +54,7 @@ internal sealed class IndexedFileReader(FileIndexStore store, FileConnectorOptio
     /// <returns>False when the file is not indexed, for example because it is too small.</returns>
     public async Task<bool> BuildAsync(FileReading reading, IProgress<long> progress, CancellationToken cancellationToken)
     {
-        await using var source = (FileStream)reading.Input.Input.Open();
+        await using var source = reading.Input.Input.OpenLocal();
         using var index = Open(source, reading);
         if (index is not { CanAppend: true })
         {

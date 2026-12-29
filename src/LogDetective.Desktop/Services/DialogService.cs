@@ -49,4 +49,11 @@ public sealed class DialogService : IDialogService
         var dialog = new InputDialog(title, label, initialValue) { Owner = Owner };
         return dialog.ShowDialog() == true ? dialog.Value : null;
     }
+
+    public bool ShowPage(string title, IDialogPage page)
+    {
+        var window = new PageWindow(title, page) { Owner = Owner };
+        window.ShowDialog();
+        return window.IsCompleted;
+    }
 }
