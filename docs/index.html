@@ -42,15 +42,15 @@
         <p class="fact"><b>Windows version</b> for Windows 10 and 11, free and open source. There is no version for Linux or macOS yet.</p>
       </div>
       <figure class="trail" aria-label="Log lines of four services. The failed payment of order 1004 is marked.">
-<span>14:01:00.280 INF payments  Payment completed for ORD-1003</span>
-<span>14:01:00.340 INF shipping  Order ORD-1003 shipped</span>
-<span>14:01:00.566 INF orders    Order ORD-1003 received</span>
-<span class="same">14:01:24.120 INF payments  Payment started for ORD-1004</span>
-<span class="hit">14:01:24.800 ERR payments  Payment failed for ORD-1004</span>
-<span class="same">14:01:24.880 INF orders    Order ORD-1004 received</span>
-<span class="same">14:01:24.900 INF gateway   HTTP POST /orders for ORD-1004</span>
-<span>14:01:44.120 WRN payments  Payment started for ORD-1005</span>
-<span>14:01:44.280 INF payments  Payment completed for ORD-1005</span>
+<span class="inf">14:01:00.280 INF payments  Payment completed for ORD-1003</span>
+<span class="inf">14:01:00.340 INF shipping  Order ORD-1003 shipped</span>
+<span class="inf">14:01:00.566 INF orders    Order ORD-1003 received</span>
+<span class="same inf">14:01:24.120 INF payments  Payment started for ORD-1004</span>
+<span class="err">14:01:24.800 ERR payments  Payment failed for ORD-1004</span>
+<span class="same inf">14:01:24.880 INF orders    Order ORD-1004 received</span>
+<span class="same inf">14:01:24.900 INF gateway   HTTP POST /orders for ORD-1004</span>
+<span class="wrn">14:01:44.120 WRN payments  Payment started for ORD-1005</span>
+<span class="inf">14:01:44.280 INF payments  Payment completed for ORD-1005</span>
       </figure>
     </div>
     <figure><a class="shot" href="assets/screenshots/log-explorer.png"><img src="assets/screenshots/log-explorer.png" width="2226" height="1291" alt="Log Explorer with the records of four services and the failed payment selected"></a></figure>

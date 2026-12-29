@@ -77,13 +77,22 @@ html:not(.js) .theme { display: none; }
 .lead { font-size: 1.2rem; color: var(--muted); margin-top: 1.4rem; }
 .fact { color: var(--muted); font-size: .97rem; margin: 1.1rem 0 0; }
 .trail { margin: 0; background: var(--code); color: #7f8cb0; border: 1px solid var(--code-line); border-radius: 14px; padding: 1.4rem 0; font: .86rem/2.05 var(--mono); overflow: hidden; }
-.trail span { display: block; padding: 0 1.4rem; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
-.trail .hit { color: #ffe9bd; background: linear-gradient(90deg, #f59e0b55, #f59e0b22); box-shadow: inset 4px 0 #fbbf24; font-weight: 600; background-size: 100% 100%; background-repeat: no-repeat; }
+/* Every level has a colour. Its band is always visible for an error and appears under the pointer for the others. */
+.trail span { display: block; padding: 0 1.4rem; white-space: pre; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(90deg, var(--band), var(--band-end)) no-repeat 0 0 / 0 100%; box-shadow: inset 0 0 var(--edge); }
+.trail .inf { --edge: #60a5fa; --band: #3b82f655; --band-end: #3b82f622; --lit: #dbeafe; }
+.trail .wrn { --edge: #fbbf24; --band: #f59e0b55; --band-end: #f59e0b22; --lit: #ffe9bd; }
+.trail .err { --edge: #f87171; --band: #ef444466; --band-end: #ef444426; --lit: #ffe4e4; }
 .trail .same { color: #cfd9f5; }
+.trail .err { color: #ffd0d0; font-weight: 600; background-size: 100% 100%; box-shadow: inset 4px 0 var(--edge); }
+@media (hover: hover) {
+  .trail span:hover { color: var(--lit); background-size: 100% 100%; box-shadow: inset 4px 0 var(--edge); }
+  .trail .err:hover { --band: #ef4444a6; --band-end: #ef44444d; box-shadow: inset 7px 0 var(--edge); }
+}
 .trail figcaption { font: .92rem/1.5 var(--text); color: #9da9c7; padding: 1rem 1.4rem 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .trail .hit { animation: found .9s .5s cubic-bezier(.2, .8, .2, 1) backwards; }
-  @keyframes found { from { background-size: 0 100%; color: #7f8cb0; box-shadow: inset 0 0 #fbbf24; } }
+  .trail span { transition: background-size .35s cubic-bezier(.2, .8, .2, 1), color .2s, box-shadow .2s; }
+  .trail .err { animation: found .9s .5s cubic-bezier(.2, .8, .2, 1) backwards; }
+  @keyframes found { from { background-size: 0 100%; color: #7f8cb0; box-shadow: inset 0 0 var(--edge); } }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
