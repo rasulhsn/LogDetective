@@ -27,6 +27,7 @@ public sealed partial class ReplayViewModel : ObservableObject
     private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(50);
 
     private ReplaySession _session = new([]);
+    private RecordClock _clock = RecordClock.Original;
     private readonly LatestResult _loading = new();
     private bool _moving;
 
@@ -49,14 +50,15 @@ public sealed partial class ReplayViewModel : ObservableObject
     /// <summary>Raised after every move with the activity around the position; null when the replay was switched off.</summary>
     public event EventHandler<IReadOnlyList<ServiceActivity>?>? Moved;
 
-    public Task ShowAsync(IReadOnlyList<LogEntry> entries)
+    public Task ShowAsync(IReadOnlyList<LogEntry> entries, RecordClock clock)
     {
+        _clock = clock;
         IsPlaying = false;
         return _loading.ShowAsync(
             () =>
             {
-                var session = new ReplaySession(entries);
-                return (Session: session, Density: EventTimelineBuilder.Build(entries, TimelineLane.All[0], 200, int.MaxValue), Markers: session.FindIncidents());
+                var session = new ReplaySession(entries, clock);
+                return (Session: session, Density: EventTimelineBuilder.Build(entries, TimelineLane.All[0], 200, int.MaxValue, clock: clock), Markers: session.FindIncidents());
             },
             loaded =>
             {
@@ -144,7 +146,7 @@ public sealed partial class ReplayViewModel : ObservableObject
 
     public void SeekTo(LogEntry entry)
     {
-        if (IsActive && entry.Timestamp is { } time)
+        if (IsActive && _clock.TimeOf(entry) is { } time)
         {
             Move(s => s.Seek(time));
         }

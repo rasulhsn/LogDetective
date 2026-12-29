@@ -32,7 +32,7 @@ public sealed class RecordExpressions(IWorkspaceDefinitions definitions, TimePro
         var (syntax, errors) = Parser.ParseExpression(expression);
         var diagnostics = new DiagnosticBag(expression);
         var state = new RunState(new LdqlLimits(), time.GetUtcNow(), CancellationToken.None);
-        var bound = syntax is null ? null : new ExpressionBinder(new RecordScope(new FieldResolver(sourceNames), virtualFields ?? definitions.VirtualFields, state), state, diagnostics).Bind(syntax);
+        var bound = syntax is null ? null : new ExpressionBinder(new RecordScope(new FieldResolver(sourceNames, RecordClock.Create(definitions.Relationships, sourceNames)), virtualFields ?? definitions.VirtualFields, state), state, diagnostics).Bind(syntax);
         if (bound is null || errors.Concat(diagnostics.Items).FirstOrDefault(d => d.Severity == LdqlSeverity.Error) is not null)
         {
             throw new FormatException(string.IsNullOrWhiteSpace(expression)

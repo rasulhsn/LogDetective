@@ -22,9 +22,8 @@ public sealed class RelationshipEngine(RecordExpressions expressions)
     {
         var notes = new List<string>();
         var compiled = rules.Where(r => r.IsEnabled && r.Parts.Count > 0).Select(r => Compile(r, sourceNames, notes)).OfType<CompiledRule>().ToList();
-        var corrections = settings.ClockCorrections.GroupBy(c => c.Origin, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Last().Correction, StringComparer.OrdinalIgnoreCase);
-        var records = entries.Select(e => new Record(e, Correct(e, corrections, sourceNames)))
+        var clock = RecordClock.Create(settings, sourceNames);
+        var records = entries.Select(e => new Record(e, clock.TimeOf(e)))
             .OrderBy(r => r.Time ?? DateTimeOffset.MaxValue).ThenBy(r => r.Entry.SourceId, StringComparer.Ordinal).ToList();
 
         var sets = new DisjointSets(records.Count);
@@ -223,19 +222,6 @@ public sealed class RelationshipEngine(RecordExpressions expressions)
     private static bool IsFrom(LogEntry entry, string origin, IReadOnlyDictionary<string, string> sourceNames) =>
         origin.Equals(entry.ServiceName, StringComparison.OrdinalIgnoreCase) ||
         origin.Equals(sourceNames.GetValueOrDefault(entry.SourceId, entry.SourceId), StringComparison.OrdinalIgnoreCase);
-
-    private static DateTimeOffset? Correct(LogEntry entry, Dictionary<string, TimeSpan> corrections, IReadOnlyDictionary<string, string> sourceNames)
-    {
-        if (entry.Timestamp is not { } time || corrections.Count == 0)
-        {
-            return entry.Timestamp;
-        }
-
-        return (entry.ServiceName is { } service && corrections.TryGetValue(service, out var correction)) ||
-               corrections.TryGetValue(sourceNames.GetValueOrDefault(entry.SourceId, entry.SourceId), out correction)
-            ? time + correction
-            : time;
-    }
 
     private static Dictionary<string, List<int>> Index(List<Record> records, CompiledRule rule, bool target)
     {

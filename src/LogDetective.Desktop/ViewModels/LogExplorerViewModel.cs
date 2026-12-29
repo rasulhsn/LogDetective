@@ -161,7 +161,7 @@ public sealed partial class LogExplorerViewModel : ObservableObject, IRunnablePa
 
     public LogDetailViewModel? Detail => SelectedEntry is null
         ? null
-        : new LogDetailViewModel(SelectedEntry, _session.Sources.FirstOrDefault(s => s.Id == SelectedEntry.SourceId)?.Source.Name ?? SelectedEntry.SourceId);
+        : new LogDetailViewModel(SelectedEntry, _session.Sources.FirstOrDefault(s => s.Id == SelectedEntry.SourceId)?.Source.Name ?? SelectedEntry.SourceId, _session.Clock);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsIdle))]

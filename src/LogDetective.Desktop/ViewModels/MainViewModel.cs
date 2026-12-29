@@ -104,6 +104,7 @@ public sealed partial class MainViewModel : ObservableObject
         new("ANALYZE",
         [
             new("Investigate", Icons.Flow, "Transactions as waterfall, sequence, service map, timeline and time machine", "Ctrl+I", typeof(InvestigationViewModel), GoInvestigationCommand),
+            new("Clock Analysis", Icons.Clock, "Whether the clocks of the services agree, and a timeline with corrections", "Ctrl+L", typeof(ClockAnalysisViewModel), GoClocksCommand),
             new("Findings", Icons.Bulb, "Automatic checks of the loaded records", "Ctrl+J", typeof(FindingsViewModel), GoFindingsCommand),
             new("Error Analysis", Icons.Bug, "Errors grouped by their cause", "Ctrl+2", typeof(ErrorAnalysisViewModel), GoErrorsCommand),
             new("Correlation", Icons.Link, "Everything that shares one identifier, across all sources", "Ctrl+3", typeof(CorrelationViewModel), GoCorrelationCommand),
@@ -180,6 +181,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand] private void GoQuery() => _navigation.NavigateTo<QueryViewModel>();
     [RelayCommand] private void GoPatterns() => _navigation.NavigateTo<PatternsViewModel>();
     [RelayCommand] private void GoInvestigation() => _navigation.NavigateTo<InvestigationViewModel>();
+    [RelayCommand] private void GoClocks() => _navigation.NavigateTo<ClockAnalysisViewModel>();
     [RelayCommand] private void GoFindings() => _navigation.NavigateTo<FindingsViewModel>();
     [RelayCommand] private void GoReport() => _navigation.NavigateTo<ReportViewModel>();
     [RelayCommand] private void GoDefinitions() => _navigation.NavigateTo<DefinitionsViewModel>();

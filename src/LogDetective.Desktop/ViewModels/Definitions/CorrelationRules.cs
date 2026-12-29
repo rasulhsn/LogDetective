@@ -168,12 +168,21 @@ public sealed partial class RelationshipSettingsViewModel : EditNode
 {
     private readonly WorkspaceSession _session;
     private bool _loading;
+    private IReadOnlyList<ClockCorrection> _loaded = [];
 
     public RelationshipSettingsViewModel(WorkspaceSession session)
     {
         _session = session;
         Corrections = new EditList<ClockCorrectionViewModel>(this);
         session.WorkspaceSwitched += (_, _) => Load();
+        session.PropertyChanged += (_, e) =>
+        {
+            // The clock analysis changes the same corrections; an old list here would undo them when it is saved.
+            if (e.PropertyName == nameof(WorkspaceSession.Current) && session.Current is { } workspace && !workspace.Relationships.ClockCorrections.SequenceEqual(_loaded))
+            {
+                Load();
+            }
+        };
         if (session.Current is not null)
         {
             Load();
@@ -202,7 +211,7 @@ public sealed partial class RelationshipSettingsViewModel : EditNode
             return;
         }
 
-        var settings = new RelationshipSettings
+        var settings = _session.Workspace.Relationships with
         {
             MaxHops = Math.Clamp(MaxHops, 0, 5),
             MinimumScore = Math.Clamp(MinimumScore, 0, 1),
@@ -221,6 +230,7 @@ public sealed partial class RelationshipSettingsViewModel : EditNode
         MaxHops = settings.MaxHops;
         MinimumScore = settings.MinimumScore;
         MaxSharedBy = settings.MaxSharedBy;
+        _loaded = settings.ClockCorrections;
         Corrections.Reset(settings.ClockCorrections.Select(c => new ClockCorrectionViewModel { Origin = c.Origin, Milliseconds = c.Correction.TotalMilliseconds }));
         _loading = false;
         Message = null;

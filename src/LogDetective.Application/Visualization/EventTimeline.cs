@@ -59,27 +59,30 @@ public static class EventTimelineBuilder
 
     /// <param name="intervals">Number of intervals to aim for.</param>
     /// <param name="maxLanes">The busiest lanes that are kept; the others are counted in <see cref="EventTimeline.HiddenLanes"/>.</param>
-    public static EventTimeline Build(IReadOnlyCollection<LogEntry> entries, TimelineLane lane, int intervals, int maxLanes, DateTimeOffset? from = null, DateTimeOffset? to = null)
+    /// <param name="clock">Decides at which time a record is counted; original timestamps when it is left out.</param>
+    public static EventTimeline Build(IReadOnlyCollection<LogEntry> entries, TimelineLane lane, int intervals, int maxLanes, DateTimeOffset? from = null, DateTimeOffset? to = null, RecordClock? clock = null)
     {
-        var dated = entries.Where(e => e.Timestamp is { } t && (from is null || t >= from) && (to is null || t <= to)).ToList();
+        clock ??= RecordClock.Original;
+        var dated = entries.Select(e => (Entry: e, Time: clock.TimeOf(e))).Where(e => e.Time is { } t && (from is null || t >= from) && (to is null || t <= to))
+            .Select(e => (e.Entry, Time: e.Time!.Value)).ToList();
         var without = entries.Count(e => e.Timestamp is null);
         if (dated.Count == 0)
         {
             return EventTimeline.Empty with { WithoutTimestamp = without };
         }
 
-        var start = from ?? dated.Min(e => e.Timestamp!.Value);
-        var end = to ?? dated.Max(e => e.Timestamp!.Value);
+        var start = from ?? dated.Min(e => e.Time);
+        var end = to ?? dated.Max(e => e.Time);
         var interval = TimeSpan.FromTicks(Math.Max(TimeSpan.TicksPerMillisecond, ((end - start).Ticks / Math.Max(1, intervals)) + 1));
         var count = (int)((end - start).Ticks / interval.Ticks) + 1;
-        var groups = dated.GroupBy(e => lane.Read(e) ?? Unknown, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).ToList();
+        var groups = dated.GroupBy(e => lane.Read(e.Entry) ?? Unknown, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).ToList();
         var kept = groups.Take(maxLanes).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase).ToList();
         var cells = kept.Select(g =>
         {
             var row = new TimelineCell[count];
-            foreach (var entry in g)
+            foreach (var (entry, time) in g)
             {
-                ref var cell = ref row[(int)((entry.Timestamp!.Value - start).Ticks / interval.Ticks)];
+                ref var cell = ref row[(int)((time - start).Ticks / interval.Ticks)];
                 var timing = SpanTiming.TryRead(entry);
                 cell = new TimelineCell(cell.Count + 1, cell.Errors + (TraceBuilder.IsError(entry) ? 1 : 0),
                     cell.Timed + (timing is null ? 0 : 1), cell.TotalDuration + (timing?.Duration ?? TimeSpan.Zero));

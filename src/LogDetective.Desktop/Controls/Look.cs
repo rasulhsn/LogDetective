@@ -66,6 +66,7 @@ public static class Icons
     public const string Delete = "\uE74D";
     public const string Edit = "\uE70F";
     public const string History = "\uE81C";
+    public const string Clock = "\uE823";
     public const string Bookmark = "\uE734";
     public const string Refresh = "\uE72C";
     public const string Copy = "\uE8C8";

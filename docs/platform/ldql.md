@@ -69,6 +69,7 @@ escapes; any other backslash is kept, so `"\d+"` is a usable regex. Durations ar
 | Field | Meaning |
 |---|---|
 | `timestamp`, `level`, `message`, `raw` | time, normalized level, message, original text |
+| `corrected_timestamp` | `timestamp` with the clock corrections of the workspace; see [clock analysis](../clock-analysis.md) |
 | `service`, `host`, `environment`, `source` | origin; `source` is the source's name |
 | `trace_id`, `span_id`, `parent_span_id`, `correlation_id` | identifiers |
 | `exception_type`, `exception_message`, `stack_trace` | exception |

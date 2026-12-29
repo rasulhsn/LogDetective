@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+- **Clock Analysis** (`Ctrl+L`): offsets, drift, sudden changes and time zones between services, with ranges and evidence levels, and a corrected timeline that never changes the records
+- LDQL field `corrected_timestamp`
+
 ## 0.2.0 (28 December 2026)
 
 ### Added

@@ -2,6 +2,7 @@ using System.Collections;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using LogDetective.Application.Fields;
 using LogDetective.Domain.Logs;
 
 namespace LogDetective.Desktop.ViewModels;
@@ -24,10 +25,11 @@ public sealed class LogDetailViewModel
 {
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
-    public LogDetailViewModel(LogEntry entry, string sourceName)
+    /// <param name="clock">Adds the corrected time next to the original one when corrections are in use.</param>
+    public LogDetailViewModel(LogEntry entry, string sourceName, RecordClock? clock = null)
     {
         Entry = entry;
-        Fields = BuildFields(entry, sourceName);
+        Fields = BuildFields(entry, sourceName, clock);
         Raw = entry.RawRecord ?? entry.Body;
         JsonTree = TryBuildJsonTree(entry.RawRecord, out var pretty);
         PrettyJson = pretty;
@@ -53,7 +55,7 @@ public sealed class LogDetailViewModel
     public string Summary =>
         $"{Entry.Timestamp?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.CurrentCulture) ?? "undated"}  ·  {Entry.SeverityText ?? Entry.Severity.ToString()}  ·  {Entry.OriginalRecordId ?? Entry.RecordId}";
 
-    private static List<FieldRow> BuildFields(LogEntry e, string sourceName)
+    private static List<FieldRow> BuildFields(LogEntry e, string sourceName, RecordClock? clock)
     {
         var rows = new List<FieldRow>();
         void Add(string name, object? value, string group = "Normalized")
@@ -67,6 +69,11 @@ public sealed class LogDetailViewModel
         Add("Timestamp (local)", e.Timestamp?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss.fffffff zzz", CultureInfo.InvariantCulture));
         Add("Timestamp (original)", e.Timestamp?.ToString("O", CultureInfo.InvariantCulture));
         Add("Timestamp", e.Timestamp is null ? "not present in the source" : null);
+        if (e.Timestamp is not null && clock?.CorrectionOf(e) is { } correction && correction != TimeSpan.Zero)
+        {
+            Add("Timestamp (corrected)", $"{clock.TimeOf(e)!.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss.fffffff zzz", CultureInfo.InvariantCulture)}, clock correction {DurationText.HumanizeSigned(correction)}");
+        }
+
         Add("Observed", e.ObservedTimestamp?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
         Add("Severity", e.Severity);
         Add("Severity (original)", e.SeverityText);

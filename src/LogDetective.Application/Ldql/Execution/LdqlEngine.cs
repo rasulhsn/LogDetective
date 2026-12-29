@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using LogDetective.Application.Definitions;
+using LogDetective.Application.Fields;
 using LogDetective.Application.Ldql.Planning;
 using LogDetective.Application.Ldql.Semantics;
 using LogDetective.Application.Ldql.Syntax;
@@ -124,7 +125,7 @@ public sealed class LdqlEngine(QueryOrchestrator orchestrator, IWorkspaceDefinit
         var parsed = Parser.Parse(text);
         var diagnostics = new DiagnosticBag(text);
         var state = new RunState(limits, time.GetUtcNow(), cancellationToken);
-        var bound = QueryBinder.Bind(parsed.Query, sources.ToDictionary(s => s.Id, s => s.Name), definitions.VirtualFields, state, diagnostics);
+        var bound = Bind(parsed.Query, sources.ToDictionary(s => s.Id, s => s.Name), state, diagnostics);
         if (bound is null || parsed.HasErrors)
         {
             throw new LdqlException([.. parsed.Diagnostics, .. diagnostics.Items]);
@@ -159,6 +160,9 @@ public sealed class LdqlEngine(QueryOrchestrator orchestrator, IWorkspaceDefinit
         });
     }
 
+    private BoundQuery? Bind(LdqlQuery query, IReadOnlyDictionary<string, string> sourceNames, RunState state, DiagnosticBag diagnostics) =>
+        QueryBinder.Bind(query, sourceNames, definitions.VirtualFields, state, diagnostics, RecordClock.Create(definitions.Relationships, sourceNames));
+
     private Prepared Prepare(string text, IReadOnlyList<LogSource> sources, LdqlLimits limits, CancellationToken cancellationToken)
     {
         var parsed = Parser.Parse(text);
@@ -166,7 +170,7 @@ public sealed class LdqlEngine(QueryOrchestrator orchestrator, IWorkspaceDefinit
         var state = new RunState(limits, time.GetUtcNow(), cancellationToken);
         var selected = SelectSources(parsed.Query, sources, diagnostics);
         var names = sources.ToDictionary(s => s.Id, s => s.Name);
-        var bound = QueryBinder.Bind(parsed.Query, names, definitions.VirtualFields, state, diagnostics);
+        var bound = Bind(parsed.Query, names, state, diagnostics);
         IReadOnlyList<LdqlDiagnostic> all = [.. parsed.Diagnostics, .. diagnostics.Items];
         if (bound is null || parsed.HasErrors)
         {

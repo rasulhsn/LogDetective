@@ -15,6 +15,9 @@ public static class WorkspaceMigrations
     [
         // 1 -> 2: parser profiles, virtual fields, sequence patterns, correlation rules and LDQL queries (all optional).
         _ => { },
+
+        // 2 -> 3: settings of the clock analysis and the switch for clock corrections (optional).
+        _ => { },
     ];
 
     public static int CurrentVersion => Steps.Length + 1;

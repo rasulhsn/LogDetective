@@ -45,6 +45,7 @@ public static class DesktopServiceCollectionExtensions
         services.AddSingleton<ServiceMapViewModel>();
         services.AddSingleton<TimelineViewModel>();
         services.AddSingleton<InvestigationViewModel>();
+        services.AddSingleton<ClockAnalysisViewModel>();
         services.AddSingleton<FindingsViewModel>();
         services.AddSingleton<ReportViewModel>();
         services.AddSingleton<ParserProfilesViewModel>();

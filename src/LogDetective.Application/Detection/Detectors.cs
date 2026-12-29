@@ -1,3 +1,4 @@
+using LogDetective.Application.Common;
 using LogDetective.Application.Fields;
 using LogDetective.Application.Ldql.Semantics;
 using LogDetective.Application.Tracing;

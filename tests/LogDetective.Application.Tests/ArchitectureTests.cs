@@ -25,6 +25,10 @@ public partial class ArchitectureTests
     [InlineData("Relationships", "LogDetective.Application.Detection")]
     [InlineData("Relationships", "LogDetective.Application.Visualization")]
     [InlineData("Tracing", "LogDetective.Application.Visualization")]
+    [InlineData("Relationships", "LogDetective.Application.Clocks")]
+    [InlineData("Clocks", "LogDetective.Application.Visualization")]
+    [InlineData("Clocks", "LogDetective.Application.Reporting")]
+    [InlineData("Fields", "LogDetective.Application.Relationships")]
     [InlineData("Visualization", "LogDetective.Application.Reporting")]
     [InlineData("Detection", "LogDetective.Application.Reporting")]
     public void Lower_layers_do_not_import_higher_ones(string folder, string forbidden)

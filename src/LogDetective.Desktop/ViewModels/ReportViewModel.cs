@@ -14,7 +14,7 @@ namespace LogDetective.Desktop.ViewModels;
 
 /// <summary>Collects what the other pages show into an HTML or PDF report.</summary>
 public sealed partial class ReportViewModel(
-    WorkspaceSession session, ResultsStore results, InvestigationViewModel investigation, FindingsViewModel findings, QueryViewModel query, PatternsViewModel patterns,
+    WorkspaceSession session, ResultsStore results, InvestigationViewModel investigation, ClockAnalysisViewModel clocks, FindingsViewModel findings, QueryViewModel query, PatternsViewModel patterns,
     SettingsState settings, IDialogService dialogs, IReportFonts fonts, TimeProvider time, ILogger<ReportViewModel> logger) : ObservableObject, INavigationAware
 {
     private const int MaxTableRows = 500;
@@ -26,6 +26,7 @@ public sealed partial class ReportViewModel(
     [ObservableProperty] private bool includeTransaction = true;
     [ObservableProperty] private bool includeMap = true;
     [ObservableProperty] private bool includeTimeline = true;
+    [ObservableProperty] private bool includeClocks = true;
     [ObservableProperty] private bool includeBookmarks = true;
     [ObservableProperty] private bool includeNotes = true;
     [ObservableProperty] private bool includeQuery;
@@ -43,6 +44,8 @@ public sealed partial class ReportViewModel(
     public string FindingsText => $"Findings marked for the report ({findings.AllFindings.Count(f => f.IsIncluded):N0})";
 
     public string TransactionText => investigation.SelectedTransaction is { } t ? $"Selected transaction with waterfall and sequence: {t.Id}" : "Selected transaction with waterfall and sequence (none is selected)";
+
+    public string ClocksText => $"Clock analysis ({clocks.ClocksWithIssues:N0} with a possible problem)";
 
     public string BookmarksText => $"Bookmarks ({session.Bookmarks.Count:N0})";
 
@@ -63,9 +66,13 @@ public sealed partial class ReportViewModel(
         {
             await investigation.EnsureAnalyzedAsync();
             await findings.EnsureAnalyzedAsync();
+            if (IncludeClocks)
+            {
+                await clocks.EnsureAnalyzedAsync();
+            }
         }
 
-        foreach (var name in new[] { nameof(FindingsText), nameof(TransactionText), nameof(BookmarksText), nameof(NotesText), nameof(QueryText), nameof(PatternsText), nameof(RecordsText) })
+        foreach (var name in new[] { nameof(FindingsText), nameof(TransactionText), nameof(ClocksText), nameof(BookmarksText), nameof(NotesText), nameof(QueryText), nameof(PatternsText), nameof(RecordsText) })
         {
             OnPropertyChanged(name);
         }
@@ -144,6 +151,18 @@ public sealed partial class ReportViewModel(
         var entries = results.Entries.ToArray();
         var used = entries.Select(e => e.SourceId).ToHashSet();
         var tables = new List<ReportTable>();
+        if (IncludeClocks && clocks.Clocks.Count > 1)
+        {
+            tables.Add(new ReportTable("Clock analysis", ["Clock", "Estimated offset", "Possible range", "Evidence", "Samples", "Correction in use"],
+                clocks.Clocks.Select(c => (IReadOnlyList<string>)[c.Result.Origin, c.Offset, c.Range, c.Evidence, c.Samples, clocks.IsCorrecting ? c.Correction : "—"]).ToList(),
+                clocks.Clocks.Count, "Offsets are estimates from related records. They describe differences between clocks and do not say which clock is right."));
+            if (clocks.Findings.Count > 0)
+            {
+                tables.Add(new ReportTable("Clocks and timestamps", ["Finding", "Evidence", "Explanation"],
+                    clocks.Findings.Take(MaxTableRows).Select(f => (IReadOnlyList<string>)[f.Finding.Title, f.Finding.Evidence.ToString(), f.Finding.Explanation]).ToList(), clocks.Findings.Count));
+            }
+        }
+
         if (IncludeQuery && query.Rows.Count > 0)
         {
             tables.Add(new ReportTable("LDQL result", query.Columns.Select(c => c.Name).ToList(),
@@ -180,6 +199,7 @@ public sealed partial class ReportViewModel(
             Tables = tables,
             MaxRecords = IncludeRecords ? Math.Clamp(MaxRecords, 1, MaxRecordsAllowed) : 0,
             SourceName = SourceNameConverter.NameOf,
+            Clock = session.Clock,
         };
     }
 

@@ -8,13 +8,16 @@ namespace LogDetective.Application.Fields;
 /// Finds the value a field name refers to. A normalized field wins; when it has no value, a source field of the same
 /// name is used. A source key that literally contains dots wins over a nested path.
 /// </summary>
-public sealed class FieldResolver(IReadOnlyDictionary<string, string>? sourceNames = null)
+/// <param name="clock">Used by <c>corrected_timestamp</c>. Every other field, <c>timestamp</c> included, is what the source says.</param>
+public sealed class FieldResolver(IReadOnlyDictionary<string, string>? sourceNames = null, RecordClock? clock = null)
 {
     private static readonly ErrorFingerprinter Fingerprinter = new();
+    private const string CorrectedTimestamp = "corrected_timestamp";
 
     private static readonly (FieldDefinition Definition, Func<LogEntry, object?> Read)[] Fields =
     [
-        (new("timestamp", FieldType.Time, "Event time"), e => e.Timestamp),
+        (new("timestamp", FieldType.Time, "Event time as written by the source"), e => e.Timestamp),
+        (new(CorrectedTimestamp, FieldType.Time, "Event time with the clock corrections of the workspace"), e => e.Timestamp),
         (new("level", FieldType.Level, "Normalized level"), e => e.Severity == LogSeverity.Unknown ? null : e.Severity),
         (new("message", FieldType.Text, "Log message"), e => e.Body),
         (new("service", FieldType.Text, "Service name"), e => e.ServiceName),
@@ -68,6 +71,11 @@ public sealed class FieldResolver(IReadOnlyDictionary<string, string>? sourceNam
         if (known.Name == "source" && sourceNames is not null)
         {
             return e => sourceNames.GetValueOrDefault(e.SourceId, e.SourceId);
+        }
+
+        if (known.Name == CorrectedTimestamp && clock is { IsCorrecting: true })
+        {
+            return e => clock.TimeOf(e);
         }
 
         var read = Fields[IndexByName[known.Name]].Read;

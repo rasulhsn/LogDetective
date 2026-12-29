@@ -32,6 +32,7 @@
         <KeyBinding Key="D8" Modifiers="Control" Command="{Binding GoQueryCommand}"/>
         <KeyBinding Key="I" Modifiers="Control" Command="{Binding GoInvestigationCommand}"/>
         <KeyBinding Key="J" Modifiers="Control" Command="{Binding GoFindingsCommand}"/>
+        <KeyBinding Key="L" Modifiers="Control" Command="{Binding GoClocksCommand}"/>
         <KeyBinding Key="R" Modifiers="Control" Command="{Binding GoReportCommand}"/>
         <KeyBinding Key="D9" Modifiers="Control" Command="{Binding GoPatternsCommand}"/>
         <KeyBinding Key="D0" Modifiers="Control" Command="{Binding GoDefinitionsCommand}"/>
@@ -171,6 +172,7 @@
                 </MenuItem>
                 <MenuItem Header="_Analysis">
                     <MenuItem controls:Look.Icon="{x:Static controls:Icons.Flow}" Header="Visual _investigation" InputGestureText="Ctrl+I" Command="{Binding GoInvestigationCommand}"/>
+                    <MenuItem controls:Look.Icon="{x:Static controls:Icons.Clock}" Header="C_lock analysis" InputGestureText="Ctrl+L" Command="{Binding GoClocksCommand}"/>
                     <MenuItem controls:Look.Icon="{x:Static controls:Icons.Bulb}" Header="_Findings" InputGestureText="Ctrl+J" Command="{Binding GoFindingsCommand}"/>
                     <MenuItem controls:Look.Icon="{x:Static controls:Icons.Bug}" Header="_Error analysis" InputGestureText="Ctrl+2" Command="{Binding GoErrorsCommand}"/>
                     <MenuItem controls:Look.Icon="{x:Static controls:Icons.Link}" Header="_Correlation explorer" InputGestureText="Ctrl+3" Command="{Binding GoCorrelationCommand}"/>

@@ -41,6 +41,8 @@ public sealed record Workspace
 
     public RelationshipSettings Relationships { get; init; } = new();
 
+    public ClockSettings Clocks { get; init; } = new();
+
     public IReadOnlyList<SequencePattern> SequencePatterns { get; init; } = [];
 
     public IReadOnlyList<DetectionRule> DetectionRules { get; init; } = [];

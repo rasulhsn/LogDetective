@@ -109,7 +109,7 @@ public sealed partial class InvestigationViewModel : ObservableObject, INavigati
     [ObservableProperty] private StatusKind statusKind = StatusKind.Neutral;
     [ObservableProperty] private IReadOnlyList<string> notes = [];
 
-    public LogDetailViewModel? Detail => SelectedEntry is { } entry ? new LogDetailViewModel(entry, SourceNameConverter.NameOf(entry.SourceId)) : null;
+    public LogDetailViewModel? Detail => SelectedEntry is { } entry ? new LogDetailViewModel(entry, SourceNameConverter.NameOf(entry.SourceId), _session.Clock) : null;
 
     public void OnNavigatedTo()
     {
@@ -148,6 +148,7 @@ public sealed partial class InvestigationViewModel : ObservableObject, INavigati
         try
         {
             var names = workspace.Sources.ToDictionary(s => s.Id, s => s.Name);
+            var clock = _session.Clock;
             var (result, rows, series) = await Task.Run(() =>
             {
                 var analysis = _engine.Analyze(entries, workspace.CorrelationRules, workspace.Relationships, names, cancellationToken);
@@ -161,12 +162,13 @@ public sealed partial class InvestigationViewModel : ObservableObject, INavigati
             ApplyFilter();
             SelectedTransaction = Transactions.FirstOrDefault(t => t.Errors > 0) ?? Transactions.FirstOrDefault();
             SetStatus("Preparing the map, the timeline and the replay…", StatusKind.Running);
-            await Task.WhenAll(Map.ShowAsync(result.Transactions, cancellationToken), Timeline.ShowAsync(entries), Replay.ShowAsync(entries));
+            await Task.WhenAll(Map.ShowAsync(result.Transactions, cancellationToken), Timeline.ShowAsync(entries, clock), Replay.ShowAsync(entries, clock));
             Notes =
             [
                 .. _results.Accuracy is ResultAccuracy.Partial ? [_results.AccuracyReason ?? "The loaded records are incomplete, so transactions can be incomplete too."] : Array.Empty<string>(),
+                .. clock.IsCorrecting ? ["Clock corrections are in use. Every view on this page shows corrected times; the records keep their original timestamps. Change this under Clock Analysis."] : Array.Empty<string>(),
                 .. result.Notes,
-                .. result.Clocks.Select(c => $"{c.Count:N0} records of {c.EffectOrigin} are older than their cause in {c.CauseOrigin}, by up to {DurationText.Humanize(c.LargestDifference)}. The clocks probably differ. Nothing was corrected; a correction can be set under Definitions › Correlation rules."),
+                .. result.Clocks.Select(c => $"{c.Count:N0} records of {c.EffectOrigin} are older than their cause in {c.CauseOrigin}, by up to {DurationText.Humanize(c.LargestDifference)}. The clocks probably differ. Clock Analysis shows by how much and can suggest a correction."),
             ];
             _analyzed = state;
             SetStatus($"{CountedConverter.Of(_all.Count, "transaction")} from {CountedConverter.Of(entries.Length, "record")}. {result.Unrelated:N0} records have no identifier and belong to none.", StatusKind.Success);
