@@ -23,6 +23,7 @@
                     <CheckBox Content="Service map" IsChecked="{Binding IncludeMap}"/>
                     <CheckBox Content="Timeline" IsChecked="{Binding IncludeTimeline}"/>
                     <CheckBox Content="{Binding ClocksText}" IsChecked="{Binding IncludeClocks}"/>
+                    <CheckBox Content="{Binding QualityText}" IsChecked="{Binding IncludeQuality}"/>
                     <CheckBox Content="{Binding BookmarksText}" IsChecked="{Binding IncludeBookmarks}"/>
                     <CheckBox Content="{Binding NotesText}" IsChecked="{Binding IncludeNotes}"/>
                     <CheckBox Content="{Binding QueryText}" IsChecked="{Binding IncludeQuery}"/>

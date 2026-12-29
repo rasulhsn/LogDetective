@@ -60,6 +60,8 @@ public sealed record LogEntry
     /// <summary>Set when the record could not be fully parsed. The raw record is still preserved.</summary>
     public string? ParseDiagnostic { get; init; }
 
+    public ParseProblem ParseProblem { get; init; }
+
     public LogSeverity Severity => SeverityMapper.FromNumber(SeverityNumber);
 
     public bool IsMalformed => ParseDiagnostic is not null;

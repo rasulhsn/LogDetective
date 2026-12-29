@@ -5,6 +5,7 @@ using LogDetective.Desktop.Services;
 using LogDetective.Desktop.ViewModels;
 using LogDetective.Desktop.ViewModels.Definitions;
 using LogDetective.Desktop.ViewModels.Investigation;
+using LogDetective.Desktop.ViewModels.Quality;
 using LogDetective.Desktop.ViewModels.Remote;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -26,6 +27,7 @@ public static class DesktopServiceCollectionExtensions
         services.AddSingleton<NavigationService>();
         services.AddSingleton<WorkspaceSession>();
         services.AddSingleton<ResultsStore>();
+        services.AddSingleton<LiveRecords>();
         services.AddSingleton<LdqlRunner>();
         services.AddSingleton<IReportFonts, WindowsReportFonts>();
 
@@ -52,6 +54,7 @@ public static class DesktopServiceCollectionExtensions
         services.AddSingleton<InvestigationViewModel>();
         services.AddSingleton<ClockAnalysisViewModel>();
         services.AddSingleton<FindingsViewModel>();
+        AddLogQuality(services);
         services.AddSingleton<ReportViewModel>();
         services.AddSingleton<ParserProfilesViewModel>();
         services.AddSingleton<VirtualFieldsViewModel>();
@@ -60,5 +63,32 @@ public static class DesktopServiceCollectionExtensions
         services.AddSingleton<DefinitionsViewModel>();
         services.AddSingleton<MainWindow>();
         return services;
+    }
+
+    private static void AddLogQuality(IServiceCollection services)
+    {
+        services.AddSingleton<QualityStore>();
+        services.AddSingleton<QualityScopeViewModel>();
+        services.AddSingleton<FindingActions>();
+        AddSection<OverviewViewModel>();
+        AddSection<QualityFindingsViewModel>();
+        AddSection<CategoriesViewModel>();
+        AddSection<ServicesViewModel>();
+        AddSection<SchemaViewModel>();
+        AddSection<SecurityViewModel>();
+        AddSection<VolumeViewModel>();
+        AddSection<RecommendationsViewModel>();
+        AddSection<QualityCompareViewModel>();
+        AddSection<QualityProfilesViewModel>();
+        services.AddSingleton<QualityReportViewModel>();
+        services.AddSingleton<LogQualityViewModel>();
+
+        // The page knows its sections only as a list; reports use some of them directly.
+        void AddSection<T>()
+            where T : QualitySectionViewModel
+        {
+            services.AddSingleton<T>();
+            services.AddSingleton<QualitySectionViewModel>(sp => sp.GetRequiredService<T>());
+        }
     }
 }

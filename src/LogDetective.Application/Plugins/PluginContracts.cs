@@ -1,6 +1,7 @@
 using LogDetective.Application.Abstractions;
 using LogDetective.Application.Detection;
 using LogDetective.Application.Parsing;
+using LogDetective.Application.Quality;
 using Microsoft.Extensions.Logging;
 
 namespace LogDetective.Application.Plugins;
@@ -44,6 +45,9 @@ public interface IPluginRegistry
     void AddDetector(IDetector detector);
 
     void AddParsers(IRecordParserProvider provider);
+
+    /// <summary>Adds a check to the log quality analysis. Profiles can switch it off and change its settings like any other.</summary>
+    void AddQualityRule(ILogQualityRule rule);
 }
 
 public interface ISecretReader

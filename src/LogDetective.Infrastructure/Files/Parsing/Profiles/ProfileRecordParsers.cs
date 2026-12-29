@@ -294,7 +294,7 @@ internal sealed class ProfileFieldMapper(ParserProfile profile)
             Resource = context.Resource,
             Attributes = attributes.Count == 0 ? LogEntry.EmptyFields : attributes,
             RawRecord = record.Text,
-            ParseDiagnostic = diagnostic,
+            ParseDiagnostic = diagnostic, ParseProblem = record.IsTruncated ? ParseProblem.SizeLimit : diagnostic is null ? ParseProblem.None : ParseProblem.UnreadTime,
         };
     }
 
@@ -307,7 +307,7 @@ internal sealed class ProfileFieldMapper(ParserProfile profile)
         RawRecord = record.Text,
         ObservedTimestamp = context.ObservedAt,
         Resource = context.Resource,
-        ParseDiagnostic = reason,
+        ParseDiagnostic = reason, ParseProblem = ParseProblem.OtherFormat,
     };
 
     private DateTimeOffset? ParseTimestamp(string text, bool assumeUtc)

@@ -16,6 +16,7 @@ What was not checked, or does less than one might expect, is listed under *Known
 | 4 | Waterfall, sequence diagram, service map, timeline, time machine | Done |
 | 5 | Checks, reports, new connectors, plugins | Done; Kubernetes was only tested against a simulated server |
 | 6 | Large files, integration tests, hardening, documentation | Done, except that Kubernetes has not been run against a real cluster |
+| 7 | Clock analysis, remote files over SSH/SFTP, log quality ([release 0.3.0](release-0.3.0.md)) | Done, except that SSH/SFTP has not been run against OpenSSH |
 
 ### Checks against real systems
 
@@ -29,6 +30,7 @@ LDQL, and an unreachable second source.
 | Windows Event Log | **Passed** on the `Application` channel of Windows 11 |
 | OpenTelemetry | Files and a real HTTP exchange with the built-in receiver; not an SDK or collector of another vendor |
 | PostgreSQL 17, Loki 3.3.2, Elasticsearch 8.17, OpenSearch 2.18, Docker Engine 29 | **Passed** in the containers of [tests/environments](../../tests/environments/README.md) on 28 December 2026 |
+| SSH/SFTP | **Not run** against OpenSSH. Real SSH connections to a server inside the tests, which also refuses and records every request that would write |
 | Kubernetes | **Not run.** Only a simulated server; a pod for the test is described in [kubernetes.yaml](../../tests/environments/kubernetes.yaml) |
 
 The contract found old defects that simulated servers had not shown. All are fixed:
@@ -49,6 +51,7 @@ The contract found old defects that simulated servers had not shown. All are fix
 | Ten checks, message patterns, own rules | `Application/Detection` | Findings, Definitions |
 | Clock analysis, corrected timeline | `Application/Clocks` | Clock Analysis |
 | Remote files over SSH/SFTP | `Application/Remote`, `Infrastructure/Sftp` | Sources, Settings |
+| Log quality: rules, scores, profiles, snapshots, comparison | `Application/Quality` | Log Quality |
 | Parser profiles | `Infrastructure/Files/Parsing/Profiles` | Definitions › Parsers |
 | Virtual fields | `Application/Definitions` | Definitions › Virtual fields |
 | Search index | `Infrastructure/Files/Indexing` | Sources, Settings |
@@ -75,6 +78,11 @@ The contract found old defects that simulated servers had not shown. All are fix
 | 6 | A search with an index gives exactly the records of a search without one, also with a damaged index | `FileIndexTests` |
 | 6 | The window handles input while 200,000 records are searched and analysed | `ResponsivenessTests`, see [benchmarks.md](benchmarks.md) |
 | 6 | Hostile regular expressions, archives, XML and binary messages end with an error or an incomplete result | orchestrator, parser and connector tests |
+| 7 | No offset is claimed when the records do not rule out equal clocks, and no original time is changed | `ClockAnalyzerTests` |
+| 7 | An unknown or changed server key ends the connection; no password appears in a message, a log or an export | `ConnectionTests` |
+| 7 | Every quality rule finds a log that breaks it and accepts one that does not | `QualityRuleTests` |
+| 7 | The same records and profile give the same result, whatever the number of threads is | `QualityAnalyzerTests` |
+| 7 | No confidential value reaches a result, a report, a saved result or the clipboard | `QualityResultTests`, `QualityPageTests` |
 
 ## Known limitations
 
@@ -83,6 +91,11 @@ The contract found old defects that simulated servers had not shown. All are fix
 - A dependency without span references is *inferred* from the order of records. It is drawn differently and can be hidden.
 - Clock differences are estimated and corrected only after the user approves; see [clock analysis](../clock-analysis.md).
 - Statistical checks need a sufficiently long recording. They report unusual numbers, not causes.
+
+**Log quality**
+- The rules see only what was logged, and rules about messages know English words unless the profile has others.
+- Very many different fields, templates or operations are limited; the numbers are then marked as estimated.
+- The live analysis keeps no state between two starts, and begins with the last 200 records of each source.
 
 **Files and index**
 - Compressed files, JSON arrays and files below 8 MB are not indexed; they are read completely.

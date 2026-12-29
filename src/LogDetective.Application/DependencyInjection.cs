@@ -7,6 +7,8 @@ using LogDetective.Application.Export;
 using LogDetective.Application.Ldql.Editing;
 using LogDetective.Application.Ldql.Execution;
 using LogDetective.Application.Masking;
+using LogDetective.Application.Quality;
+using LogDetective.Application.Quality.Rules;
 using LogDetective.Application.Queries;
 using LogDetective.Application.Relationships;
 using LogDetective.Application.Remote;
@@ -49,6 +51,16 @@ public static class DependencyInjection
         services.AddSingleton<IDetector, MissingIntervalDetector>();
         services.AddSingleton<IDetector, VolumeAnomalyDetector>();
         services.AddSingleton<IDetector, RareMessageDetector>();
+        services.TryAddSingleton(new QualityOptions());
+        foreach (var rule in BuiltInRules.All)
+        {
+            services.AddSingleton(rule);
+        }
+
+        services.AddSingleton<OperationAnalyzer>();
+        services.AddSingleton<LogQualityAnalyzer>();
+        services.AddSingleton<QualityProfileValidator>();
+        services.AddSingleton<QualityEvidenceReader>();
         services.AddSingleton<CompletionProvider>();
         services.AddSingleton<CorrelationEngine>();
         services.AddSingleton<CorrelationService>();

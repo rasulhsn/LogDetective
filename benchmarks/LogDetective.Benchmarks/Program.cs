@@ -19,8 +19,10 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
 // Usage: dotnet run -c Release --project benchmarks/LogDetective.Benchmarks [size of each file in MB, default 200]
+//        dotnet run -c Release --project benchmarks/LogDetective.Benchmarks -- quality [size in MB ..., default 100]
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-var megabytes = args.Length > 0 ? int.Parse(args[0]) : 200;
+var isQuality = args is ["quality", ..];
+var megabytes = args.Length > 0 && !isQuality ? int.Parse(args[0]) : 200;
 var directory = Directory.CreateTempSubdirectory("logdetective-benchmark").FullName;
 try
 {
@@ -31,6 +33,12 @@ try
     services.AddLogDetectiveApplication();
     services.AddLogDetectiveInfrastructure(paths);
     await using var provider = services.BuildServiceProvider();
+    if (isQuality)
+    {
+        await QualityBenchmark.RunAsync(provider, directory, args.Length > 1 ? args[1..].Select(int.Parse) : [100]);
+        return;
+    }
+
     var options = provider.GetRequiredService<FileConnectorOptions>();
     var indexes = provider.GetRequiredService<IIndexStorage>();
     var orchestrator = provider.GetRequiredService<QueryOrchestrator>();

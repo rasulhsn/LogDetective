@@ -8,6 +8,7 @@
     <!-- Everything except the palette: converters, styles and editor templates (merged by Definitions.xaml) and the view of each page. -->
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Definitions.xaml"/>
+        <ResourceDictionary Source="Quality.xaml"/>
     </ResourceDictionary.MergedDictionaries>
 
     <DataTemplate DataType="{x:Type vm:HomeViewModel}"><views:HomeView/></DataTemplate>

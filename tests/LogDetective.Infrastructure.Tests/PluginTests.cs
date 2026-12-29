@@ -3,9 +3,11 @@ using LogDetective.Application;
 using LogDetective.Application.Abstractions;
 using LogDetective.Application.Detection;
 using LogDetective.Application.Plugins;
+using LogDetective.Application.Quality;
 using LogDetective.Application.Sources;
 using LogDetective.Domain.Detection;
 using LogDetective.Domain.Logs;
+using LogDetective.Domain.Quality;
 using LogDetective.Domain.Queries;
 using LogDetective.Domain.Sources;
 using LogDetective.Domain.Workspaces;
@@ -65,7 +67,7 @@ public sealed class PluginTests : IDisposable
 
         catalog = Start();
         Assert.Equal((PluginStatus.Loaded, "Sample plugin"), (catalog.Plugins.Single().Status, catalog.Plugins.Single().Name));
-        Assert.Equal(3, catalog.Plugins.Single().Contributions.Count);
+        Assert.Equal(4, catalog.Plugins.Single().Contributions.Count);
         catalog.Revoke(Sample);
         Assert.Equal(PluginStatus.NeedsApproval, Start().Plugins.Single().Status);
     }
@@ -151,6 +153,17 @@ public sealed class PluginTests : IDisposable
         var report = await provider.GetRequiredService<DetectionEngine>().RunAsync(entries, Workspace.Create("w", DateTimeOffset.UtcNow), default);
         var finding = Assert.Single(report.Findings, f => f.DetectorId == "Sample.Plugin.heartbeat");
         Assert.Equal((FindingBasis.Observed, 2L), (finding.Basis, finding.EvidenceCount));
+
+        // A rule of a plugin takes part in the analysis without a change there, and a profile can switch it off.
+        const string rule = "Sample.Plugin.sql-text";
+        var queries = _dir.File("sql.log", string.Join('\n', Enumerable.Range(0, 40).Select(i => $"ts=2026-01-01T10:00:{i:00}Z level=info service=orders msg=\"SELECT {i} FROM t\"")));
+        var source = new LogSource { Id = "q", Name = "q", Type = LogSourceType.File, ProviderId = files.ProviderId, Configuration = LogSourceConfiguration.From((FileSourceSettings.Paths, queries), (FileSourceSettings.Parser, parser)) };
+        async Task<RuleOutcome> JudgeAsync(QualityProfile profile) =>
+            (await provider.GetRequiredService<LogQualityAnalyzer>().AnalyzeAsync(new QualityRequest { Workspace = Workspace.Create("w", DateTimeOffset.UtcNow), Profile = profile, Description = "q", Sources = [source] }, null, default))
+            .Rules.Single(r => r.RuleId == rule);
+        var outcome = await JudgeAsync(QualityProfiles.General);
+        Assert.Equal((RuleStatus.Finding, 40L, (double?)0), (outcome.Status, outcome.Affected, outcome.Score));
+        Assert.Equal(RuleStatus.Disabled, (await JudgeAsync(QualityProfiles.General.WithRule(new QualityRuleSettings { RuleId = rule, IsEnabled = false }))).Status);
     }
 
     [Fact]

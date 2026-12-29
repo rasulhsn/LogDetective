@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Media;
 using LogDetective.Application.Visualization;
 
@@ -102,6 +103,18 @@ public abstract class ChartElement : FrameworkElement
     /// <summary>Two-way property that repaints the view.</summary>
     protected static DependencyProperty Register<TOwner, T>(string name, T defaultValue, FrameworkPropertyMetadataOptions options = FrameworkPropertyMetadataOptions.AffectsRender, PropertyChangedCallback? changed = null) =>
         DependencyProperty.Register(name, typeof(T), typeof(TOwner), new FrameworkPropertyMetadata(defaultValue, options, changed));
+
+    /// <summary>Makes the name of the view, which describes its content, known to screen readers.</summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    private sealed class Peer(ChartElement owner) : FrameworkElementAutomationPeer(owner)
+    {
+        protected override string GetClassNameCore() => Owner.GetType().Name;
+
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
+
+        protected override bool IsControlElementCore() => true;
+    }
 
     protected static Point ToPoint(ProjectedPoint p) => new(p.X, p.Y);
 

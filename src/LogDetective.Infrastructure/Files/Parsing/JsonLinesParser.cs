@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LogDetective.Domain.Logs;
+using LogDetective.Infrastructure.OpenTelemetry;
 
 namespace LogDetective.Infrastructure.Files.Parsing;
 
@@ -33,6 +34,17 @@ public sealed class JsonLinesParser : IRecordParser
         try
         {
             using var document = JsonDocument.Parse(raw, DocumentOptions);
+            if (OtlpReader.IsExport(document.RootElement))
+            {
+                // One line holds a whole batch, so it cannot be shown as one record.
+                return new LogEntry
+                {
+                    RecordId = context.RecordId(record.FirstLineNumber), OriginalRecordId = context.OriginalRecordId(record.FirstLineNumber), SourceId = context.SourceId,
+                    Body = raw, RawRecord = raw, ObservedTimestamp = context.ObservedAt, Resource = context.Resource,
+                    ParseDiagnostic = "This is an export of OpenTelemetry (OTLP JSON). Add the file as a source of the type \"OpenTelemetry (OTLP)\" to see its records.", ParseProblem = ParseProblem.OtherFormat,
+                };
+            }
+
             return JsonRecordNormalizer.Normalize(
                 document.RootElement,
                 raw,
@@ -52,7 +64,7 @@ public sealed class JsonLinesParser : IRecordParser
                 RawRecord = raw,
                 ObservedTimestamp = context.ObservedAt,
                 Resource = context.Resource,
-                ParseDiagnostic = $"Invalid JSON: {ex.Message}",
+                ParseDiagnostic = $"Invalid JSON: {ex.Message}", ParseProblem = ParseProblem.InvalidContent,
             };
         }
     }

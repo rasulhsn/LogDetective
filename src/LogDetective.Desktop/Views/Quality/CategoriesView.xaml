@@ -1,0 +1,51 @@
+<UserControl x:Class="LogDetective.Desktop.Views.Quality.CategoriesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:LogDetective.Desktop.Controls"
+             xmlns:charts="clr-namespace:LogDetective.Desktop.Controls.Charts"
+             xmlns:q="clr-namespace:LogDetective.Desktop.ViewModels.Quality"
+             xmlns:views="clr-namespace:LogDetective.Desktop.Views.Quality"
+             x:Name="Page">
+    <Grid x:Name="Layout">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="200"/><ColumnDefinition Width="8"/><ColumnDefinition Width="{Binding DetailWidth, Mode=TwoWay, Converter={StaticResource Pixels}}" MinWidth="200" MaxWidth="{Binding ActualWidth, ElementName=Layout, Converter={StaticResource Plus}, ConverterParameter=-208}"/>
+        </Grid.ColumnDefinitions>
+        <Border Grid.Column="2" Style="{StaticResource QualityPanel}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel>
+                    <TextBlock Text="Points by category" Style="{StaticResource PanelTitle}"/>
+                    <charts:BarListView Items="{Binding Bars}" Title="Points by category" Maximum="100" ShowsKind="True" Command="{Binding SelectCommand}"/>
+                    <TextBlock Text="How the score is calculated" Style="{StaticResource PartTitle}"/>
+                    <TextBlock TextWrapping="Wrap" Style="{StaticResource SmallNote}">
+                        Each rule gets 100 points while the affected share stays within what the profile tolerates, and 0 points from a limit on; in between the points fall evenly.<LineBreak/><LineBreak/>
+                        A category is the average of its rules, the overall score is the average of the categories, both weighted by the profile. Rules that do not apply, or that could not be checked, take no part.<LineBreak/><LineBreak/>
+                        A critical finding limits its category to 50 points and the grade to C. Grades: A from 90, B from 80, C from 70, D from 60, F below.
+                    </TextBlock>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Margin="2,0,0,6">
+                <TextBlock Text="{Binding Name}" Style="{StaticResource PanelTitle}" Margin="0,2"/>
+                <TextBlock Text="{Binding Calculation}" TextWrapping="Wrap" Style="{StaticResource MutedText}"/>
+            </StackPanel>
+            <DataGrid x:Name="RuleGrid" ItemsSource="{Binding Rules}" SelectionMode="Single" AutomationProperties.Name="Rules of the category">
+                <DataGrid.InputBindings>
+                    <MouseBinding Gesture="LeftDoubleClick" Command="{Binding OpenRuleCommand}" CommandParameter="{Binding SelectedItem, ElementName=RuleGrid}"/>
+                    <KeyBinding Key="Enter" Command="{Binding OpenRuleCommand}" CommandParameter="{Binding SelectedItem, ElementName=RuleGrid}"/>
+                </DataGrid.InputBindings>
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="Severity" SortMemberPath="SeverityOrder" Width="112" MinWidth="112" CellTemplate="{StaticResource RuleSeverityCell}"/>
+                    <DataGridTextColumn Header="Rule" Binding="{Binding RuleId}" Width="78" MinWidth="78" ElementStyle="{StaticResource CellText}"/>
+                    <DataGridTextColumn Header="Name" Binding="{Binding Title}" Width="*" MinWidth="170"><DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource CellText}"><Setter Property="ToolTip" Value="{Binding Tip}"/></Style></DataGridTextColumn.ElementStyle></DataGridTextColumn>
+                    <DataGridTextColumn Header="Points" SortMemberPath="ScoreOrder" Binding="{Binding ScoreText}" Width="66" MinWidth="66" ElementStyle="{StaticResource CellText}"/>
+                    <DataGridTextColumn Header="Weight" Binding="{Binding Outcome.Weight, StringFormat=0.##}" Width="66" MinWidth="66" ElementStyle="{StaticResource CellText}"/>
+                    <DataGridTextColumn Header="Costs" SortMemberPath="PointsLost" Binding="{Binding ImpactText}" Width="60" MinWidth="60" ElementStyle="{StaticResource CellText}"/>
+                    <DataGridTextColumn Header="Share" SortMemberPath="Share" Binding="{Binding ShareText}" Width="72" MinWidth="72" ElementStyle="{StaticResource CellText}"/>
+                    <DataGridTextColumn Header="Status" SortMemberPath="StatusOrder" Binding="{Binding Status}" Width="140" MinWidth="140" ElementStyle="{StaticResource CellText}"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </DockPanel>
+        <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
+    </Grid>
+</UserControl>

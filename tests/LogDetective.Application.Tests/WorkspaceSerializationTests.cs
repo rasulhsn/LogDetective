@@ -1,6 +1,8 @@
+using LogDetective.Application.Quality;
 using LogDetective.Application.Workspaces;
 using LogDetective.Domain.Fields;
 using LogDetective.Domain.Parsing;
+using LogDetective.Domain.Quality;
 using LogDetective.Domain.Workspaces;
 
 namespace LogDetective.Application.Tests;
@@ -22,6 +24,7 @@ public class WorkspaceSerializationTests
         Assert.Equal("app", Assert.Single(workspace.Sources).Name);
         Assert.Equal("f1", Assert.Single(workspace.IgnoredErrorFingerprints));
         Assert.Empty(workspace.ParserProfiles);
+        Assert.Equal("general", QualityProfiles.Selected(workspace.Quality).Id);
         Assert.Contains($"\"schemaVersion\":{WorkspaceMigrations.CurrentVersion}", WorkspaceSerializer.Serialize(workspace));
     }
 
@@ -40,10 +43,17 @@ public class WorkspaceSerializationTests
         {
             ParserProfiles = [new ParserProfile { Id = "p", Name = "P", Pattern = "(?<message>.*)", LevelMap = new Dictionary<string, string> { ["E"] = "Error" } }],
             VirtualFields = [new VirtualField { Id = "v", Name = "order_id", Expression = "lower(order)" }],
+            Quality = new QualitySettings
+            {
+                SelectedProfile = "own", Cost = new LoggingCost { Currency = "EUR", IngestPerGigabyte = 0.5 },
+                Profiles = [QualityProfiles.General with { Id = "own", Weights = new Dictionary<QualityCategory, double> { [QualityCategory.Noise] = 3 }, ExpectedFields = [new("tenant", ExpectedType.Text, "orders")] }],
+            },
         };
 
         var copy = WorkspaceSerializer.Import(WorkspaceSerializer.Export(workspace));
         Assert.Equal("Error", Assert.Single(copy.ParserProfiles).LevelMap["E"]);
         Assert.Equal("lower(order)", Assert.Single(copy.VirtualFields).Expression);
+        Assert.Equal(workspace.Quality.Cost, copy.Quality.Cost);
+        Assert.Equal(QualityProfiles.Fingerprint(workspace.Quality.Profiles[0]), QualityProfiles.Fingerprint(QualityProfiles.Selected(copy.Quality)));
     }
 }

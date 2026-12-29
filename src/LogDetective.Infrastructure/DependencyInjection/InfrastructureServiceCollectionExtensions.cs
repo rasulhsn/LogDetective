@@ -12,6 +12,7 @@ using LogDetective.Infrastructure.Kubernetes;
 using LogDetective.Infrastructure.Loki;
 using LogDetective.Infrastructure.OpenTelemetry;
 using LogDetective.Application.Plugins;
+using LogDetective.Application.Quality;
 using LogDetective.Infrastructure.Plugins;
 using LogDetective.Infrastructure.Remote;
 using LogDetective.Application.Remote;
@@ -33,6 +34,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton(sp => new SqliteDatabase(paths.DatabasePath, sp.GetRequiredService<ILogger<SqliteDatabase>>()));
         services.AddSingleton<IWorkspaceRepository, SqliteWorkspaceRepository>();
         services.AddSingleton<IActivityStore, SqliteActivityStore>();
+        services.AddSingleton<IQualitySnapshotStore, SqliteQualitySnapshotStore>();
         services.AddSingleton<ISettingsStore, SqliteSettingsStore>();
         if (OperatingSystem.IsWindows())
         {
@@ -97,6 +99,11 @@ public static class InfrastructureServiceCollectionExtensions
         foreach (var detector in catalog.Detectors)
         {
             services.AddSingleton(detector);
+        }
+
+        foreach (var rule in catalog.QualityRules)
+        {
+            services.AddSingleton(rule);
         }
 
         foreach (var parsers in catalog.Parsers)

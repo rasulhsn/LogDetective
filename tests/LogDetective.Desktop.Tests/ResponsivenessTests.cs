@@ -5,6 +5,7 @@ using LogDetective.Benchmarks;
 using LogDetective.Desktop.Services;
 using LogDetective.Desktop.ViewModels;
 using LogDetective.Desktop.ViewModels.Investigation;
+using LogDetective.Desktop.ViewModels.Quality;
 
 namespace LogDetective.Desktop.Tests;
 
@@ -64,6 +65,19 @@ public class ResponsivenessTests(UiHost ui)
             {
                 ui.Main.GoFindingsCommand.Execute(null);
                 await (ui.Get<FindingsViewModel>().AnalyzeCommand.ExecutionTask ?? Task.CompletedTask);
+            });
+            var quality = ui.Get<LogQualityViewModel>();
+            ui.Main.GoQualityCommand.Execute(null);
+            quality.Scope.Select(QualityScopeKind.SelectedSources);
+            await Measure("Log quality: full analysis with results while it runs", () => quality.AnalyzeCommand.ExecuteAsync(null));
+            Assert.True(quality.Store.Analysis is { IsComplete: true, Records: >= 199_000 });
+            await Measure("Log quality: every section once", async () =>
+            {
+                foreach (var section in quality.Sections)
+                {
+                    quality.Current = section;
+                    await dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                }
             });
         });
         await File.WriteAllLinesAsync(Output!, lines);

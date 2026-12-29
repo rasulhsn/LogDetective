@@ -1,0 +1,48 @@
+<UserControl x:Class="LogDetective.Desktop.Views.Quality.RecommendationsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:LogDetective.Desktop.Controls"
+             xmlns:charts="clr-namespace:LogDetective.Desktop.Controls.Charts"
+             xmlns:q="clr-namespace:LogDetective.Desktop.ViewModels.Quality"
+             xmlns:views="clr-namespace:LogDetective.Desktop.Views.Quality"
+             x:Name="Page">
+    <Grid x:Name="Layout">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="200"/><ColumnDefinition Width="8"/><ColumnDefinition Width="{Binding DetailWidth, Mode=TwoWay, Converter={StaticResource Pixels}}" MinWidth="200" MaxWidth="{Binding ActualWidth, ElementName=Layout, Converter={StaticResource Plus}, ConverterParameter=-208}"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel Grid.ColumnSpan="3" Margin="2,0,0,6">
+            <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Style="{StaticResource MutedText}"/>
+            <WrapPanel Margin="0,4,0,0">
+                <TextBlock Text="Examples for" Style="{StaticResource FieldLabel}" Margin="0,0,4,0"/>
+                <ComboBox ItemsSource="{Binding Frameworks}" SelectedItem="{Binding Framework}" Width="230" AutomationProperties.Name="Logging library of the examples"/>
+                <TextBlock Text="{Binding FrameworkNote}" Style="{StaticResource SmallNote}" VerticalAlignment="Center" Margin="8,0"/>
+            </WrapPanel>
+        </StackPanel>
+        <Border Grid.Row="1" Style="{StaticResource PanelBorder}">
+            <Grid>
+                <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" BorderThickness="0" Background="Transparent" Margin="4" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Recommendations">
+                    <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="AutomationProperties.Name" Value="{Binding Rule.Title}"/></Style></ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="4,5">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Rank}" Style="{StaticResource MutedText}" FontWeight="SemiBold"/>
+                                <StackPanel Grid.Column="1">
+                                    <DockPanel><charts:KindIcon DockPanel.Dock="Left" Kind="{Binding Kind}" Margin="0,0,6,0"/><TextBlock Text="{Binding Rule.Title}" FontWeight="SemiBold" TextWrapping="Wrap"/></DockPanel>
+                                    <TextBlock Text="{Binding Advice}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding Gain}" Style="{StaticResource MutedText}" Margin="12,0,0,0"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <ContentControl Style="{StaticResource EmptyState}" controls:Look.Icon="{x:Static controls:Icons.StarFilled}" Tag="Nothing to improve" Visibility="{Binding HasNothingToImprove, Converter={StaticResource BoolToVisibility}}">
+                    No rule of this profile found a problem in the analyzed records.
+                </ContentControl>
+            </Grid>
+        </Border>
+        <GridSplitter Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
+        <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource PanelBorder}"><ContentControl Content="{Binding Selected.Detail}" Focusable="False"/></Border>
+    </Grid>
+</UserControl>

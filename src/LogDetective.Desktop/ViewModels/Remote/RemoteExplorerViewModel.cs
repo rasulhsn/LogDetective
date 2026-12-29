@@ -464,15 +464,12 @@ public sealed partial class RemoteExplorerViewModel(IRemoteProfileStore places, 
                 (Preview, IsPreviewLoading) = (result, false);
             }
         }
-        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException or RemoteException)
         {
-            // Another file was selected, or the window was closed.
-        }
-        catch (RemoteException ex)
-        {
+            // Nothing to say when another file was selected or the window was closed. Otherwise the connection ended.
             if (!cancellationToken.IsCancellationRequested)
             {
-                (Preview, IsPreviewLoading) = (new RemotePreview(null, null, null, ex.Message), false);
+                (Preview, IsPreviewLoading) = (new RemotePreview(null, null, null, ex is RemoteException ? ex.Message : "The connection ended before the preview was read. Select the file again."), false);
             }
         }
     }

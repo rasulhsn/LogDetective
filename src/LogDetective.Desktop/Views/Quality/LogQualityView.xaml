@@ -1,0 +1,164 @@
+<UserControl x:Class="LogDetective.Desktop.Views.Quality.LogQualityView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:LogDetective.Desktop.Controls"
+             xmlns:charts="clr-namespace:LogDetective.Desktop.Controls.Charts"
+             xmlns:q="clr-namespace:LogDetective.Desktop.ViewModels.Quality"
+             xmlns:views="clr-namespace:LogDetective.Desktop.Views.Quality"
+             x:Name="Page">
+    <Grid Margin="16,12,16,10">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <StackPanel>
+            <!-- What is analyzed and how -->
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button controls:Look.Icon="{x:Static controls:Icons.Play}" Content="Analyze" Command="{Binding AnalyzeCommand}" Style="{StaticResource AccentButton}" ToolTip="F5"
+                            Visibility="{Binding IsRunning, Converter={StaticResource InverseBoolToVisibility}}"/>
+                    <Button controls:Look.Icon="{x:Static controls:Icons.Stop}" Content="Stop" Command="{Binding AnalyzeCancelCommand}" ToolTip="Esc. Records that were already analyzed give a partial result."
+                            Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}"/>
+                    <Button controls:Look.Icon="{x:Static controls:Icons.Report}" Content="Report…" Command="{Binding Report.ToggleCommand}" IsEnabled="{Binding HasResult}" ToolTip="Ctrl+E. Save as PDF, HTML, JSON or CSV."/>
+                </StackPanel>
+                <WrapPanel DataContext="{Binding Scope}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Analyze" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox ItemsSource="{Binding Scopes}" SelectedItem="{Binding SelectedScope}" DisplayMemberPath="Name" MinWidth="180" ToolTip="{Binding SelectedScope.Help}" AutomationProperties.Name="What to analyze"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Service" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox ItemsSource="{Binding Services}" Text="{Binding Service, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" Width="120" ToolTip="Empty: all services" AutomationProperties.Name="Only this service"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Version" Style="{StaticResource FieldLabel}"/>
+                        <TextBox Text="{Binding Version, UpdateSourceTrigger=PropertyChanged}" Tag="all" Width="70" ToolTip="Only records of this application version. Empty: all versions" AutomationProperties.Name="Only this application version"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" IsEnabled="{Binding CanChooseTime}">
+                        <TextBlock Text="Period" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox ItemsSource="{Binding TimeRanges}" SelectedValue="{Binding TimeRange}" SelectedValuePath="Key" DisplayMemberPath="DisplayName" Width="125" AutomationProperties.Name="Period"
+                                  ToolTip="Records without a time are left out when a period is chosen"/>
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsCustomRange, Converter={StaticResource BoolToVisibility}}">
+                            <TextBox Text="{Binding From, UpdateSourceTrigger=PropertyChanged}" Width="140" Tag="from 2026-12-04 10:00" AutomationProperties.Name="Start of the period"/>
+                            <TextBox Text="{Binding To, UpdateSourceTrigger=PropertyChanged}" Width="140" Tag="to 2026-12-04 11:00" AutomationProperties.Name="End of the period"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding CanChooseMode, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Read" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}" DisplayMemberPath="Name" Width="125" ToolTip="{Binding Help}" AutomationProperties.Name="Way of reading"/>
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsSample, Converter={StaticResource BoolToVisibility}}">
+                            <TextBox Text="{Binding SamplePercent, UpdateSourceTrigger=LostFocus}" Width="48" AutomationProperties.Name="Share of the operations in percent"/>
+                            <TextBlock Text="%" Style="{StaticResource FieldLabel}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsQuick, Converter={StaticResource BoolToVisibility}}">
+                            <TextBox Text="{Binding QuickRecords, UpdateSourceTrigger=LostFocus}" Width="68" AutomationProperties.Name="Records of each source"/>
+                            <TextBlock Text="per source" Style="{StaticResource FieldLabel}"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" DataContext="{Binding DataContext, ElementName=Page}">
+                        <TextBlock Text="Profile" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" DisplayMemberPath="Name" Width="190" ToolTip="{Binding SelectedProfile.Description}" AutomationProperties.Name="Quality profile"/>
+                    </StackPanel>
+                </WrapPanel>
+            </DockPanel>
+            <DockPanel Margin="4,3,0,0" MinHeight="20">
+                <ProgressBar DockPanel.Dock="Left" IsIndeterminate="True" Width="70" Height="4" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}"/>
+                <TextBlock Text="{Binding Status}" ToolTip="{Binding Status}" Style="{StaticResource PageStatusText}" AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Notes}" Style="{StaticResource ProblemList}"/>
+            <Border Background="{DynamicResource WarningBannerBrush}" CornerRadius="6" Padding="12,3" Margin="0,3" Visibility="{Binding Outdated, Converter={StaticResource NullToVisibility}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Analyze again" Command="{Binding AnalyzeCommand}"/>
+                    <TextBlock Text="{Binding Outdated}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+        </StackPanel>
+
+        <Grid x:Name="Body" Grid.Row="1" Margin="0,6,0,0" controls:Narrow.Below="900">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <ListBox x:Name="SectionList" ItemsSource="{Binding Sections}" SelectedItem="{Binding Current}" BorderThickness="0" Background="Transparent" Margin="0,0,10,0" AutomationProperties.Name="Sections of the log quality page">
+                <ListBox.Style>
+                    <Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+                        <Setter Property="Width" Value="186"/>
+                        <Style.Triggers><DataTrigger Binding="{Binding (controls:Narrow.IsNarrow), ElementName=Body}" Value="True"><Setter Property="Width" Value="44"/></DataTrigger></Style.Triggers>
+                    </Style>
+                </ListBox.Style>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="2,3">
+                            <DockPanel.ToolTip><StackPanel><TextBlock Text="{Binding Title}" FontWeight="SemiBold"/><TextBlock Text="{Binding Hint}"/></StackPanel></DockPanel.ToolTip>
+                            <TextBlock Text="{Binding Icon}" Style="{StaticResource Glyph}" FontSize="14" Width="22" Margin="0,0,6,0" Foreground="{DynamicResource MutedForegroundBrush}"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Badge}" Style="{StaticResource MutedText}" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+            </ListBox>
+
+            <controls:PageHost Grid.Column="1" Page="{Binding Current}" Visibility="{Binding IsSectionVisible, Converter={StaticResource BoolToVisibility}}"/>
+
+            <!-- Before there is a result -->
+            <Border Grid.Column="1" Style="{StaticResource PanelBorder}" Visibility="{Binding IsStateVisible, Converter={StaticResource BoolToVisibility}}">
+                <Grid>
+                    <StackPanel VerticalAlignment="Center" Visibility="{Binding IsReady, Converter={StaticResource BoolToVisibility}}">
+                        <ContentControl Style="{StaticResource EmptyState}" controls:Look.Icon="{x:Static controls:Icons.Shield}" Tag="How good are your logs?">
+                            The analysis checks whether an incident could be solved with these logs: times, structure, correlation, errors, confidential values, noise and context. Logs are only read, and nothing leaves this computer.
+                        </ContentControl>
+                        <Button controls:Look.Icon="{x:Static controls:Icons.Play}" Content="Analyze" Command="{Binding AnalyzeCommand}" Style="{StaticResource AccentButton}" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}">
+                        <ContentControl Style="{StaticResource EmptyState}" controls:Look.Icon="{x:Static controls:Icons.Clock}" Tag="Reading the first records">
+                            First results appear after a few seconds. They get more exact while the analysis goes on.
+                        </ContentControl>
+                        <ProgressBar IsIndeterminate="True" Width="220" Height="4"/>
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center" Visibility="{Binding HasNoRecords, Converter={StaticResource BoolToVisibility}}">
+                        <ContentControl Style="{StaticResource EmptyState}" controls:Look.Icon="{x:Static controls:Icons.Search}" Tag="No records to analyze" Content="{Binding StateReason}"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Button controls:Look.Icon="{x:Static controls:Icons.Source}" Content="Check the sources" Command="{Binding GoSourcesCommand}"/>
+                            <Button controls:Look.Icon="{x:Static controls:Icons.Search}" Content="Go to the Log Explorer" Command="{Binding GoExplorerCommand}"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center" Visibility="{Binding HasFailed, Converter={StaticResource BoolToVisibility}}">
+                        <ContentControl Style="{StaticResource EmptyState}" controls:Look.Icon="{x:Static controls:Icons.Warning}" Tag="The analysis failed" Content="{Binding StateReason}"/>
+                        <Button controls:Look.Icon="{x:Static controls:Icons.Refresh}" Content="Try again" Command="{Binding AnalyzeCommand}" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Report options, above the section -->
+            <Border Grid.Column="1" Style="{StaticResource PopupSurface}" HorizontalAlignment="Right" VerticalAlignment="Top" Width="390" Padding="16,12" DataContext="{Binding Report}"
+                    Visibility="{Binding IsOpen, Converter={StaticResource BoolToVisibility}}" KeyboardNavigation.TabNavigation="Cycle">
+                <Border.InputBindings><KeyBinding Key="Escape" Command="{Binding CloseCommand}"/></Border.InputBindings>
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" controls:Look.Icon="{x:Static controls:Icons.Close}" Command="{Binding CloseCommand}" ToolTip="Close" AutomationProperties.Name="Close"/>
+                        <TextBlock Text="Save the result" Style="{StaticResource PanelTitle}" VerticalAlignment="Center" Margin="0"/>
+                    </DockPanel>
+                    <TextBlock Text="Title" Style="{StaticResource FormLabel}"/>
+                    <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Title of the report"/>
+                    <TextBlock Text="Your conclusions (optional)" Style="{StaticResource FormLabel}"/>
+                    <TextBox Text="{Binding Summary, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" Height="62" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Conclusions"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <TextBlock Text="Masked records per finding" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox ItemsSource="{Binding EvidenceCounts}" SelectedItem="{Binding MaxEvidence}" Width="64" AutomationProperties.Name="Masked records per finding"/>
+                    </StackPanel>
+                    <CheckBox Content="Code examples" IsChecked="{Binding IncludeExamples}" Margin="2,4"/>
+                    <CheckBox Content="Cost estimate" IsChecked="{Binding IncludeCost}" IsEnabled="{Binding HasCost}" Margin="2,4" ToolTip="Enter prices in Volume &amp; Noise first" ToolTipService.ShowOnDisabled="True"/>
+                    <CheckBox Content="Last comparison" IsChecked="{Binding IncludeComparison}" IsEnabled="{Binding HasComparison}" Margin="2,4" ToolTip="Compare two results in Compare first" ToolTipService.ShowOnDisabled="True"/>
+                    <WrapPanel Margin="0,8,0,0">
+                        <Button Content="PDF" Command="{Binding SavePdfCommand}" Style="{StaticResource AccentButton}"/>
+                        <Button Content="HTML" Command="{Binding SaveHtmlCommand}"/>
+                        <Button Content="JSON" Command="{Binding SaveJsonCommand}" ToolTip="The complete result for other programs"/>
+                        <Button Content="CSV of the findings" Command="{Binding SaveCsvCommand}" ToolTip="The rows of the findings list with its filter"/>
+                        <Button Content="Cancel" Command="{Binding CancelCommand}" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding Status}" Style="{StaticResource PageStatusText}" TextWrapping="Wrap" TextTrimming="None" Margin="2,6,0,0"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

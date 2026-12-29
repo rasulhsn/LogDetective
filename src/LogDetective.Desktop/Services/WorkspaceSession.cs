@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using LogDetective.Application.Abstractions;
 using LogDetective.Application.Definitions;
@@ -72,6 +73,9 @@ public sealed partial class WorkspaceSession(WorkspaceService workspaces, IActiv
         : RecordClock.Original;
 
     public Workspace Workspace => Current ?? throw new InvalidOperationException("No workspace is open.");
+
+    /// <summary>Sources were ticked, added, changed or removed.</summary>
+    public event EventHandler? SourcesChanged;
 
     public IReadOnlyList<LogSource> SelectedSources =>
         Sources.Where(s => s.IsSelected && s.Source.IsEnabled).Select(s => s.Source).ToList();
@@ -223,9 +227,25 @@ public sealed partial class WorkspaceSession(WorkspaceService workspaces, IActiv
             }
         }
 
+        foreach (var item in Sources)
+        {
+            // Items stay in the list when the workspace changes, so they are not connected twice.
+            item.PropertyChanged -= OnSourceItemChanged;
+            item.PropertyChanged += OnSourceItemChanged;
+        }
+
+        SourcesChanged?.Invoke(this, EventArgs.Empty);
         Replace(SavedQueries, workspace.SavedQueries.OrderBy(q => q.Category).ThenBy(q => q.Name));
         Replace(Bookmarks, workspace.Bookmarks.OrderByDescending(b => b.CreatedAt));
         Replace(Notes, workspace.Notes.OrderByDescending(n => n.UpdatedAt));
+    }
+
+    private void OnSourceItemChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SourceItem.IsSelected))
+        {
+            SourcesChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private static void Replace<T>(ObservableCollection<T> target, IEnumerable<T> items)

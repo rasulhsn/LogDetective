@@ -9,7 +9,7 @@ public sealed class SamplePlugin : ILogDetectivePlugin
 
     public string Name => "Sample plugin";
 
-    public string Description => "Reads logfmt files, lists the processes of this computer and checks for missing heartbeats.";
+    public string Description => "Reads logfmt files, lists the processes of this computer, checks for missing heartbeats and for SQL in messages.";
 
     public int ContractVersion => PluginContract.Version;
 
@@ -18,5 +18,6 @@ public sealed class SamplePlugin : ILogDetectivePlugin
         registry.AddParsers(new LogfmtParserProvider());
         registry.AddConnector(new ProcessConnector());
         registry.AddDetector(new HeartbeatDetector());
+        registry.AddQualityRule(SqlTextRule.Create());
     }
 }

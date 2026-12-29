@@ -12,7 +12,7 @@ namespace LogDetective.Application.Tests;
 /// <summary>The documentation and the website must not promise what does not exist: queries, links, pictures and code.</summary>
 public sealed partial class DocumentationTests
 {
-    private static readonly string Root = FindRoot();
+    internal static readonly string Root = FindRoot();
 
     public static TheoryData<string> Documents()
     {

@@ -2,10 +2,16 @@
 
 ## Unreleased
 
+## 0.3.0 (29 December 2026)
+
 ### Added
 - **Clock Analysis** (`Ctrl+L`): offsets, drift, sudden changes and time zones between services, with ranges and evidence levels, and a corrected timeline that never changes the records
 - LDQL field `corrected_timestamp`
 - **Remote files over SSH/SFTP**: a wizard with host key verification, a file explorer with preview, reading only the end of large files, and a live tail that survives rotation and lost connections and marks what it cannot prove. Passwords, private keys and SSH agents
+- **Log Quality** (`Ctrl+Q`): 112 rules judge how useful, complete and safe the logs are. A score with a documented formula, ten profiles and your own, a schema explorer, volume and cost, advice with code examples, saved results and comparisons, reports as PDF, HTML, JSON and CSV
+- Plugins can add quality rules
+- Text logs in the default layouts of Logback, log4j, Spring Boot and .NET: thread, logger and event ID become fields
+- Masking also knows session IDs, cookies, authorization headers, secrets in URLs, phone numbers and personal identifiers
 
 ### Changed
 - A result that was read only in part is marked as partial on every page that uses it

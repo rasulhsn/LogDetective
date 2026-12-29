@@ -158,7 +158,7 @@ public sealed class UiHost : IDisposable
     }
 
     /// <summary>Saves a picture of the window with a multiple of its resolution.</summary>
-    public async Task SaveAsync(string path, double scale) => Save(await RenderAsync(scale), path);
+    public async Task SaveAsync(string path, double scale, Window? window = null) => Save(await RenderAsync(scale, window), path);
 
     public void Resize(double width, double height)
     {

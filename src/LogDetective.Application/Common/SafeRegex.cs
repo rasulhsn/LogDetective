@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 
 namespace LogDetective.Application.Common;
@@ -11,6 +12,14 @@ public sealed class SafeRegex
     public static readonly TimeSpan BacktrackingTimeout = TimeSpan.FromMilliseconds(250);
 
     private const int MaxPatternLength = 4_000;
+
+    /// <summary>
+    /// Building an expression takes up to 50 ms, and analyses use the same ones again and again. Expressions are immutable,
+    /// so they can be shared; the count of timeouts belongs to each user.
+    /// </summary>
+    private const int MaxKnown = 200;
+    private static readonly ConcurrentDictionary<(string Pattern, bool IgnoreCase), (Regex Regex, bool IsLinear)> Known = new();
+
     private readonly Regex _regex;
     private long _timeouts;
 
@@ -38,14 +47,29 @@ public sealed class SafeRegex
             throw new ArgumentException($"The pattern is longer than {MaxPatternLength} characters.");
         }
 
-        var options = RegexOptions.CultureInvariant | (ignoreCase ? RegexOptions.IgnoreCase : RegexOptions.None);
+        if (!Known.TryGetValue((pattern, ignoreCase), out var known))
+        {
+            known = Build(pattern, RegexOptions.CultureInvariant | (ignoreCase ? RegexOptions.IgnoreCase : RegexOptions.None));
+            if (Known.Count >= MaxKnown)
+            {
+                Known.Clear();
+            }
+
+            Known[(pattern, ignoreCase)] = known;
+        }
+
+        return new SafeRegex(known.Regex, known.IsLinear);
+    }
+
+    private static (Regex, bool) Build(string pattern, RegexOptions options)
+    {
         try
         {
-            return new SafeRegex(new Regex(pattern, options | RegexOptions.NonBacktracking, BacktrackingTimeout), isLinear: true);
+            return (new Regex(pattern, options | RegexOptions.NonBacktracking, BacktrackingTimeout), true);
         }
         catch (NotSupportedException)
         {
-            return new SafeRegex(new Regex(pattern, options, BacktrackingTimeout), isLinear: false);
+            return (new Regex(pattern, options, BacktrackingTimeout), false);
         }
     }
 

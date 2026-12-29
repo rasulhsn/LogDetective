@@ -77,7 +77,7 @@ internal static class OtlpReader
                 ExceptionType = Own("exception.type"), ExceptionMessage = Own("exception.message"), StackTrace = Own("exception.stacktrace"),
                 CorrelationId = Own("correlation_id") ?? Own("correlation.id"),
                 Resource = Resource, Attributes = attributes, RawRecord = raw.GetRawText(),
-                ParseDiagnostic = time is null ? "The record has no valid time." : null,
+                ParseDiagnostic = time is null ? "The record has no valid time." : null, ParseProblem = time is null ? ParseProblem.UnreadTime : ParseProblem.None,
             };
         }
     }

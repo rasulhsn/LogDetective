@@ -16,5 +16,7 @@
     <conv:CountToWidthConverter x:Key="CountToWidth"/>
     <conv:LdqlValueConverter x:Key="LdqlValue"/>
     <conv:CountedConverter x:Key="Counted"/>
+    <conv:PixelsConverter x:Key="Pixels"/>
+    <conv:PlusConverter x:Key="Plus"/>
     <svc:SourceNameConverter x:Key="SourceName"/>
 </ResourceDictionary>

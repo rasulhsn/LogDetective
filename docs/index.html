@@ -66,6 +66,7 @@
 <li><div><h3>What did this request do?</h3><p>All records with the same identifier become one transaction. The waterfall shows that the payment took 500 of 900 milliseconds, and then failed.</p><p>The same transaction can be seen as a sequence diagram, a service map or a timeline.</p></div><figure><a class="shot" href="assets/screenshots/investigate.png"><img src="assets/screenshots/investigate.png" width="2226" height="1291" alt="Trace waterfall of order 1004 through gateway, orders and payments" loading="lazy"></a></figure></li>
 <li><div><h3>Who else is affected?</h3><p>A short query describes how an order should run: received, paid, shipped, within ten seconds. Log Detective lists the eleven orders for which something is missing.</p><p>It says “not observed”, because a missing line does not prove that nothing happened.</p></div><figure><a class="shot" href="assets/screenshots/ldql.png"><img src="assets/screenshots/ldql.png" width="2226" height="1291" alt="LDQL query that finds incomplete orders" loading="lazy"></a></figure></li>
 <li><div><h3>Is anything else unusual?</h3><p>Ten checks look for retries, duplicates, gaps, bursts, slow operations and more. Here, some payments were started three times.</p><p>Every finding shows its records and says whether it was observed, is a statistical deviation or only a suspicion.</p></div><figure><a class="shot" href="assets/screenshots/findings.png"><img src="assets/screenshots/findings.png" width="2226" height="1291" alt="Findings page with repeated payments" loading="lazy"></a></figure></li>
+<li><div><h3>Would the logs be enough next time?</h3><p>Log Quality judges the logs themselves with 112 rules: missing times and identifiers, errors without a stack trace, passwords in clear text, noise. Every lost point leads to the records behind it.</p><p>The formula is documented, and you decide in a profile what good logs mean for your system.</p></div><figure><a class="shot" href="assets/screenshots/log-quality.png"><img src="assets/screenshots/log-quality.png" width="2226" height="1291" alt="Log Quality with a score, a grade and the categories" loading="lazy"></a></figure></li>
 <li><div><h3>Hand over the evidence</h3><p>Collect findings, diagrams, notes and records in one PDF or HTML file. Passwords and personal data are hidden by default, and the report always states what was incomplete.</p></div><figure><a class="shot" href="assets/screenshots/report.png"><img src="assets/screenshots/report.png" width="2226" height="1291" alt="Report page with the content to include" loading="lazy"></a></figure></li>
     </ol>
   </div>
@@ -80,6 +81,9 @@
 <figure><a class="shot" href="assets/screenshots/sequence-diagram.png"><img src="assets/screenshots/sequence-diagram.png" width="2226" height="1291" alt="Sequence diagram of a transaction" loading="lazy"></a><figcaption><b>Sequence.</b> Who called whom, in which order, and what was tried again.</figcaption></figure>
 <figure><a class="shot" href="assets/screenshots/timeline-3d.png"><img src="assets/screenshots/timeline-3d.png" width="2226" height="1291" alt="Event timeline in 3D" loading="lazy"></a><figcaption><b>Timeline.</b> Records and errors of every service over time, in 2D or 3D.</figcaption></figure>
 <figure><a class="shot" href="assets/screenshots/time-machine.png"><img src="assets/screenshots/time-machine.png" width="2226" height="1291" alt="Time machine" loading="lazy"></a><figcaption><b>Time machine.</b> Replay the recorded events and stop at any error.</figcaption></figure>
+<figure><a class="shot" href="assets/screenshots/clock-analysis.png"><img src="assets/screenshots/clock-analysis.png" width="2226" height="1291" alt="Clock Analysis with the estimated offsets of the services" loading="lazy"></a><figcaption><b>Clock analysis.</b> Find out which machine has the wrong time, how sure that is, and correct the timeline.</figcaption></figure>
+<figure><a class="shot" href="assets/screenshots/remote-files.png"><img src="assets/screenshots/remote-files.png" width="1656" height="1081" alt="Remote file explorer with a preview of a log file" loading="lazy"></a><figcaption><b>Remote files.</b> Read logs on a server over SSH/SFTP without downloading them first.</figcaption></figure>
+<figure><a class="shot" href="assets/screenshots/log-quality-compare.png"><img src="assets/screenshots/log-quality-compare.png" width="2226" height="1291" alt="Comparison of two results of the quality analysis" loading="lazy"></a><figcaption><b>Better or worse?</b> Compare the quality of the logs before and after a change.</figcaption></figure>
 <figure><a class="shot" href="assets/screenshots/patterns.png"><img src="assets/screenshots/patterns.png" width="2226" height="1291" alt="Pattern builder with results" loading="lazy"></a><figcaption><b>Patterns.</b> Describe a process with forms instead of a query, and watch it live.</figcaption></figure>
 <figure><a class="shot" href="assets/screenshots/analytics.png"><img src="assets/screenshots/analytics.png" width="2226" height="1291" alt="Analytics page" loading="lazy"></a><figcaption><b>Analytics.</b> Volume, levels, services and the most frequent errors.</figcaption></figure>
 <figure><a class="shot" href="assets/screenshots/compare.png"><img src="assets/screenshots/compare.png" width="2226" height="1291" alt="Comparison of two sources" loading="lazy"></a><figcaption><b>Compare.</b> Two servers or versions side by side, with the errors only one of them has.</figcaption></figure>
@@ -111,6 +115,8 @@
 <li><b>Confirmed or inferred.</b> Relationships that are only likely are marked and drawn differently.</li>
 <li><b>Error groups.</b> With trend, first and last occurrence and affected identifiers. Known errors can be ignored.</li>
 <li><b>Processes that did not finish.</b> Incomplete, late, repeated or in the wrong order.</li>
+<li><b>Clocks that disagree.</b> Estimated offsets with a range and evidence. The original times are kept.</li>
+<li><b>Log quality.</b> A score with a documented formula, ten profiles, advice with code examples, and comparisons.</li>
 </ul></div>
 <div><h3>Keep</h3><ul>
 <li><b>Workspaces.</b> Sources, queries, bookmarks, notes and rules in one place, to export for colleagues.</li>
@@ -127,6 +133,7 @@
     <h2>Connects to where your logs are</h2>
     <div class="table"><table><thead><tr><th scope="col">Source</th><th scope="col">What you can use</th><th scope="col">Live</th></tr></thead><tbody>
 <tr><td>Files</td><td>Single files, folders, archives, rotated logs</td><td>Yes</td></tr>
+<tr><td>Files on a server</td><td>SSH/SFTP with a password, key or agent. The identity of the server is always checked. Tested with a server of our own, not yet with OpenSSH</td><td>Yes</td></tr>
 <tr><td>SQL Server, PostgreSQL</td><td>A log table, a view or your own <code>SELECT</code></td><td>No</td></tr>
 <tr><td>Grafana Loki</td><td>Stream selector, with a list of the labels</td><td>Yes</td></tr>
 <tr><td>Elasticsearch, OpenSearch</td><td>Indexes, data streams and patterns such as <code>logs-*</code></td><td>No</td></tr>
@@ -149,6 +156,7 @@
         <li>It connects only to the sources that you add.</li>
         <li>Passwords and tokens are encrypted for your Windows account and never exported.</li>
         <li>Databases are read in a read-only transaction.</li>
+        <li>On a server, no command is run and no file is changed. An unknown or changed server key stops the connection.</li>
       </ul>
       <p><a href="https://github.com/rasulhsn/LogDetective/blob/main/docs/privacy-and-security.md">Privacy and security in detail</a></p>
     </div>
@@ -167,7 +175,7 @@
 <section id="get">
   <div class="wrap">
     <h2>Get Log Detective for Windows</h2>
-    <p class="intro">Version 0.2.0 for Windows 10 and 11, 64 bit. Nothing else has to be installed. There is no version for Linux or macOS yet.</p>
+    <p class="intro">Version 0.3.0 for Windows 10 and 11, 64 bit. Nothing else has to be installed. There is no version for Linux or macOS yet.</p>
     <div class="split" style="margin-top:2.5rem">
       <div>
         <h3>Setup</h3>
@@ -194,8 +202,9 @@ dotnet run --project src/LogDetective.Desktop -c Release</code></pre></div>
   <div class="wrap">
     <h2 style="margin-bottom:2rem">Questions</h2>
     <details><summary>What does it cost?</summary><p>Nothing. The source code is published under the MIT licence, also for use at work.</p></details>
-    <details><summary>Does it run on Linux or macOS?</summary><p>Not yet. The user interface needs Windows. It can read logs from Linux servers through files, Loki, Elasticsearch or a database.</p></details>
+    <details><summary>Does it run on Linux or macOS?</summary><p>Not yet. The user interface needs Windows. It can read logs from Linux servers over SSH/SFTP, or through files, Loki, Elasticsearch or a database.</p></details>
     <details><summary>How large may the logs be?</summary><p>Files are read as a stream, so their size does not decide how much memory is used. A search returns up to 200,000 records by default, and you can change that limit.</p></details>
+    <details><summary>What does the quality score mean?</summary><p>It is a calculated aid for improving logs, with limits that we chose. It is no certificate and no proof that a law or standard is fulfilled. <a href="https://github.com/rasulhsn/LogDetective/blob/main/docs/log-quality.md">How it is calculated</a></p></details>
     <details><summary>Does it replace a monitoring system?</summary><p>No. It does not run in the background and sends no alerts. It is for the moment when you already know that something went wrong.</p></details>
     <details><summary>Do my services need trace IDs?</summary><p>No, but they help. Without them you can relate records by another value, such as an order number, with a rule of your own.</p></details>
     <details><summary>Can I add my own source or format?</summary><p>Yes. Many formats need only a <a href="guide.html#formats">parser profile</a>. For everything else, write a <a href="extend.html">plugin</a>.</p></details>

@@ -31,6 +31,9 @@ public sealed partial class PlainTextParser : IRecordParser
 
     public IReadOnlyList<string>? Header => [];
 
+    /// <summary>2: also reads thread, logger and event ID of the default layouts of Logback, Spring Boot and .NET.</summary>
+    public string Revision => "2";
+
     /// <summary>True when the line starts with a recognisable timestamp or severity header.</summary>
     public static bool HasHeader(string line) =>
         TimestampParser.LeadingTimestampRegex().IsMatch(line) ||
@@ -73,7 +76,9 @@ public sealed partial class PlainTextParser : IRecordParser
         var restText = rest.ToString();
         // Without a timestamp only an upper-case or bracketed level counts, so prose such as
         // "Information about..." is not mistaken for a severity.
-        var levelMatch = timestamp is not null
+        var layout = LayoutOf(restText);
+        var levelMatch = layout is not null ? layout
+            : timestamp is not null
             ? LevelAfterTimestampRegex().Match(restText)
             : TimeOnlyHeaderRegex().Match(restText) is { Success: true } timeOnly ? timeOnly : LeadingLevelRegex().Match(restText);
         if (levelMatch.Success)
@@ -91,6 +96,25 @@ public sealed partial class PlainTextParser : IRecordParser
         var message = restText.TrimStart(' ', '-', '|', ':', '\t');
 
         Dictionary<string, object?>? attributes = null;
+        if (layout is not null)
+        {
+            attributes = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var name in new[] { "thread", "logger", "event_id" })
+            {
+                // Event ID 0 of Microsoft.Extensions.Logging means that none was given.
+                if (layout.Groups[name] is { Success: true, Value: var value } && !(name == "event_id" && value == "0"))
+                {
+                    attributes[name] = value;
+                }
+            }
+
+            if (message.Length == 0 && lines.Count > 1)
+            {
+                // The console format of .NET writes the message on its own indented line.
+                message = lines[1].Trim();
+            }
+        }
+
         string? traceId = null, spanId = null, correlationId = null, service = null, host = null, environment = null;
         foreach (Match kv in KeyValueRegex().Matches(first))
         {
@@ -149,9 +173,16 @@ public sealed partial class PlainTextParser : IRecordParser
             Environment = environment,
             Resource = context.Resource,
             Attributes = attributes ?? LogEntry.EmptyFields,
-            ParseDiagnostic = diagnostic,
+            ParseDiagnostic = diagnostic, ParseProblem = diagnostic is null ? ParseProblem.None : ParseProblem.SizeLimit,
         };
     }
+
+    /// <summary>A usual layout that names more than time and level, or null.</summary>
+    private static Match? LayoutOf(string rest) =>
+        LogbackRegex().Match(rest) is { Success: true } logback ? logback
+        : ThreadAfterLevelRegex().Match(rest) is { Success: true } log4j ? log4j
+        : SpringBootRegex().Match(rest) is { Success: true } spring ? spring
+        : MicrosoftCategoryRegex().Match(rest) is { Success: true } microsoft ? microsoft : null;
 
     private const string Levels =
         "TRACE|TRCE|TRC|VERBOSE|VRB|DEBUG|DBUG|DBG|INFO|INFORMATION|INF|NOTICE|WARN|WARNING|WRN|ERROR|ERR|EROR|FAIL|FATAL|FTL|CRITICAL|CRIT|CRT|SEVERE";
@@ -169,6 +200,22 @@ public sealed partial class PlainTextParser : IRecordParser
     /// <summary>Microsoft.Extensions.Logging console format: "fail: Category[0]".</summary>
     [GeneratedRegex(@"^\s*(?<lvl>trce|dbug|info|warn|fail|crit):\s", RegexOptions.CultureInvariant)]
     private static partial Regex MicrosoftConsoleRegex();
+
+    /// <summary>Default of Logback and log4j: "[main] INFO  c.e.OrderService - message", after the time.</summary>
+    [GeneratedRegex(@"^\s*\[(?<thread>[^\[\]\r\n]{1,100})\]\s+(?<lvl>" + Levels + @")\s+(?:(?<logger>[A-Za-z_$][\w.$]{0,200})\s+-\s)?", RegexOptions.CultureInvariant)]
+    private static partial Regex LogbackRegex();
+
+    /// <summary>The same with the level first: "ERROR [main] c.e.OrderService - message".</summary>
+    [GeneratedRegex(@"^\s*(?<lvl>" + Levels + @")\s+\[(?<thread>[^\[\]\r\n]{1,100})\]\s+(?<logger>[A-Za-z_$][\w.$]{0,200})\s+[-:]\s", RegexOptions.CultureInvariant)]
+    private static partial Regex ThreadAfterLevelRegex();
+
+    /// <summary>Default of Spring Boot: "INFO 4711 --- [app] [main] c.e.OrderService : message", after the time.</summary>
+    [GeneratedRegex(@"^\s*(?<lvl>" + Levels + @")\s+\d{1,10}\s+---\s+(?:\[[^\[\]\r\n]{0,100}\]\s+)?\[\s*(?<thread>[^\[\]\r\n]{1,100})\]\s+(?<logger>[\w.$\[\]/]{1,200})\s*:\s", RegexOptions.CultureInvariant)]
+    private static partial Regex SpringBootRegex();
+
+    /// <summary>Default of Microsoft.Extensions.Logging: "info: Shop.Orders[17]", with the message in the same or in the next line.</summary>
+    [GeneratedRegex(@"^\s*(?<lvl>trce|dbug|info|warn|fail|crit): (?<logger>[A-Za-z_][\w.`+<>\-]{0,200})\[(?<event_id>\d{1,10})\](?:\s|$)", RegexOptions.CultureInvariant)]
+    private static partial Regex MicrosoftCategoryRegex();
 
     [GeneratedRegex(@"(?<![\w.\-])(?<k>[A-Za-z_][\w.\-]{0,63})=(?<v>""[^""]{0,512}""|[^\s,;""\]\)]{1,512})", RegexOptions.CultureInvariant)]
     private static partial Regex KeyValueRegex();

@@ -7,6 +7,7 @@ using LogDetective.Application.Reporting;
 using LogDetective.Desktop.Navigation;
 using LogDetective.Desktop.Services;
 using LogDetective.Desktop.ViewModels.Investigation;
+using LogDetective.Desktop.ViewModels.Quality;
 using LogDetective.Domain.Analysis;
 using Microsoft.Extensions.Logging;
 
@@ -14,7 +15,7 @@ namespace LogDetective.Desktop.ViewModels;
 
 /// <summary>Collects what the other pages show into an HTML or PDF report.</summary>
 public sealed partial class ReportViewModel(
-    WorkspaceSession session, ResultsStore results, InvestigationViewModel investigation, ClockAnalysisViewModel clocks, FindingsViewModel findings, QueryViewModel query, PatternsViewModel patterns,
+    WorkspaceSession session, ResultsStore results, InvestigationViewModel investigation, ClockAnalysisViewModel clocks, FindingsViewModel findings, QualityStore quality, QueryViewModel query, PatternsViewModel patterns,
     SettingsState settings, IDialogService dialogs, IReportFonts fonts, TimeProvider time, ILogger<ReportViewModel> logger) : ObservableObject, INavigationAware
 {
     private const int MaxTableRows = 500;
@@ -27,6 +28,7 @@ public sealed partial class ReportViewModel(
     [ObservableProperty] private bool includeMap = true;
     [ObservableProperty] private bool includeTimeline = true;
     [ObservableProperty] private bool includeClocks = true;
+    [ObservableProperty] private bool includeQuality = true;
     [ObservableProperty] private bool includeBookmarks = true;
     [ObservableProperty] private bool includeNotes = true;
     [ObservableProperty] private bool includeQuery;
@@ -46,6 +48,8 @@ public sealed partial class ReportViewModel(
     public string TransactionText => investigation.SelectedTransaction is { } t ? $"Selected transaction with waterfall and sequence: {t.Id}" : "Selected transaction with waterfall and sequence (none is selected)";
 
     public string ClocksText => $"Clock analysis ({clocks.ClocksWithIssues:N0} with a possible problem)";
+
+    public string QualityText => quality.Analysis is { } analysis ? $"Log quality ({analysis.Scope.Description})" : "Log quality (nothing is analyzed yet)";
 
     public string BookmarksText => $"Bookmarks ({session.Bookmarks.Count:N0})";
 
@@ -72,7 +76,7 @@ public sealed partial class ReportViewModel(
             }
         }
 
-        foreach (var name in new[] { nameof(FindingsText), nameof(TransactionText), nameof(ClocksText), nameof(BookmarksText), nameof(NotesText), nameof(QueryText), nameof(PatternsText), nameof(RecordsText) })
+        foreach (var name in new[] { nameof(FindingsText), nameof(TransactionText), nameof(ClocksText), nameof(QualityText), nameof(BookmarksText), nameof(NotesText), nameof(QueryText), nameof(PatternsText), nameof(RecordsText) })
         {
             OnPropertyChanged(name);
         }
@@ -161,6 +165,11 @@ public sealed partial class ReportViewModel(
                 tables.Add(new ReportTable("Clocks and timestamps", ["Finding", "Evidence", "Explanation"],
                     clocks.Findings.Take(MaxTableRows).Select(f => (IReadOnlyList<string>)[f.Finding.Title, f.Finding.Evidence.ToString(), f.Finding.Explanation]).ToList(), clocks.Findings.Count));
             }
+        }
+
+        if (IncludeQuality && quality is { Analysis: { } analysis, IsPreview: false })
+        {
+            tables.AddRange(QualityReportBuilder.Tables(analysis, MaxTableRows));
         }
 
         if (IncludeQuery && query.Rows.Count > 0)

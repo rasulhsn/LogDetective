@@ -16,7 +16,8 @@
 | Diagnostic logs of the application, 14 days | `%LOCALAPPDATA%\LogDetective\logs\` |
 | Plugins | `%LOCALAPPDATA%\LogDetective\plugins\` |
 
-Log records are not copied into the database, except bookmarks. A search index holds times, levels and a compressed
+Log records are not copied into the database, except bookmarks. Saved results of the quality analysis hold numbers, names and
+references to records, but no text of a record and no value of a field. A search index holds times, levels and a compressed
 fingerprint of the text (a Bloom filter), not the text itself; only the header line of formats such as CSV is kept. Diagnostic logs contain events of the application, never your log
 records. To remove everything, delete the folder.
 
@@ -49,17 +50,22 @@ apply it to the display and to exports as well.
 |---|---|
 | Secrets | Passwords, tokens and keys in text, private keys, AWS keys |
 | Fields | The values of fields such as `password`, `api_key`, `authorization`, `cookie`; the list can be changed |
-| Personal data | E-mail addresses and card numbers |
+| Sessions | Session IDs, cookies, authorization headers and secrets in URLs |
+| Personal data | E-mail addresses, card numbers, phone numbers and personal identifiers |
 | Your own | Regular expressions |
 
 The settings page has a field to try the rules. Masking recognises patterns; it cannot know every secret. Read a report before you
 pass it on.
 
+**Log Quality** always masks, whatever the setting is: a value is replaced before it enters a result, so lists, the clipboard,
+reports and saved results never contain it. Credentials that it finds are never tried out. It does not decide whether you comply
+with a law or a standard. See [Confidential values](log-quality.md#confidential-values).
+
 ## Untrusted logs
 
 Logs often contain text from outside. Log Detective treats it as data:
 
-- Regular expressions run in linear time or are stopped.
+- Regular expressions run in linear time or are stopped. The same holds for those in imported quality profiles.
 - Archives, XML and binary messages are limited in size and depth. External XML entities are never loaded.
 - CSV exports cannot start formulas in a spreadsheet.
 - HTML reports contain no scripts and forbid them.
