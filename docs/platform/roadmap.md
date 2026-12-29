@@ -79,7 +79,7 @@ The contract found old defects that simulated servers had not shown. All are fix
 **Investigation**
 - Investigate, Findings and the service map work on the records loaded in the Log Explorer (200,000 by default). Search first.
 - A dependency without span references is *inferred* from the order of records. It is drawn differently and can be hidden.
-- Clock differences are detected and reported, but only corrected when the user enters a correction.
+- Clock differences are estimated and corrected only after the user approves; see [clock analysis](../clock-analysis.md).
 - Statistical checks need a sufficiently long recording. They report unusual numbers, not causes.
 
 **Files and index**

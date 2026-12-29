@@ -72,7 +72,7 @@ public sealed record CorrelationKeyPart(IReadOnlyList<CorrelationField> Fields)
 public sealed record CorrelationField(string Expression, string? Origin = null);
 
 /// <summary>A known difference between the clock of a source or service and the reference clock.</summary>
-/// <param name="Origin">Name of a source or service.</param>
+/// <param name="Origin">Name of a service, source or host.</param>
 /// <param name="Correction">Added to every timestamp of that origin before records are ordered.</param>
 public sealed record ClockCorrection(string Origin, TimeSpan Correction);
 
@@ -89,4 +89,7 @@ public sealed record RelationshipSettings
     public int MaxSharedBy { get; init; } = 20;
 
     public IReadOnlyList<ClockCorrection> ClockCorrections { get; init; } = [];
+
+    /// <summary>False shows original timestamps everywhere and keeps the corrections for later.</summary>
+    public bool UseClockCorrections { get; init; } = true;
 }

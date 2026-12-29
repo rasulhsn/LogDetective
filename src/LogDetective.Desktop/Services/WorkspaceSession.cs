@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using LogDetective.Application.Abstractions;
 using LogDetective.Application.Definitions;
+using LogDetective.Application.Fields;
 using LogDetective.Application.Sources;
 using LogDetective.Application.Workspaces;
 using LogDetective.Domain.Sources;
@@ -64,6 +65,11 @@ public sealed partial class WorkspaceSession(WorkspaceService workspaces, IActiv
     public ObservableCollection<InvestigationNote> Notes { get; } = [];
 
     public event EventHandler? WorkspaceSwitched;
+
+    /// <summary>The time of a record with the corrections of this workspace, or the original time while they are off.</summary>
+    public RecordClock Clock => Current is { } workspace
+        ? RecordClock.Create(workspace.Relationships, workspace.Sources.ToDictionary(s => s.Id, s => s.Name))
+        : RecordClock.Original;
 
     public Workspace Workspace => Current ?? throw new InvalidOperationException("No workspace is open.");
 

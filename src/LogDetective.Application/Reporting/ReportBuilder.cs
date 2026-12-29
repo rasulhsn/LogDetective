@@ -50,6 +50,9 @@ public sealed record ReportContent
     public int MaxRecords { get; init; }
 
     public Func<string, string> SourceName { get; init; } = id => id;
+
+    /// <summary>Clock corrections in use. Records are listed with their original time and, when it differs, the corrected one.</summary>
+    public RecordClock Clock { get; init; } = RecordClock.Original;
 }
 
 /// <summary>Arranges the chosen content and masks every text of it in one place.</summary>
@@ -81,6 +84,11 @@ public static class ReportBuilder
         if (content.Entries.Count - dated.Count is > 0 and var undated)
         {
             warnings.Add($"{undated:N0} records have no timestamp and do not appear in views that need time.");
+        }
+
+        if (content.Clock.IsCorrecting)
+        {
+            warnings.Add("Clock corrections are in use. Durations, the transaction and the timeline are based on estimated times. Lists of records show the original time first.");
         }
 
         blocks.AddRange(warnings.Distinct().Select(w => new TextBlock(w, TextStyle.Warning)));
@@ -121,7 +129,7 @@ public static class ReportBuilder
         if (content.MaxRecords > 0 && content.Entries.Count > 0)
         {
             blocks.Add(new HeadingBlock("Records"));
-            blocks.Add(Records(content.Entries.OrderBy(e => e.Timestamp ?? DateTimeOffset.MaxValue).Take(content.MaxRecords), content.SourceName));
+            blocks.Add(Records(content.Entries.OrderBy(e => e.Timestamp ?? DateTimeOffset.MaxValue).Take(content.MaxRecords), content));
             if (content.Entries.Count > content.MaxRecords)
             {
                 blocks.Add(new TextBlock($"The first {content.MaxRecords:N0} of {content.Entries.Count:N0} records are shown.", TextStyle.Warning));
@@ -173,7 +181,7 @@ public static class ReportBuilder
 
             if (finding.Evidence.Count > 0)
             {
-                blocks.Add(Records(finding.Evidence.Take(MaxEvidence), content.SourceName));
+                blocks.Add(Records(finding.Evidence.Take(MaxEvidence), content));
                 if (finding.EvidenceCount > MaxEvidence)
                 {
                     blocks.Add(new TextBlock($"{MaxEvidence} of {finding.EvidenceCount:N0} records.", TextStyle.Muted));
@@ -236,7 +244,7 @@ public static class ReportBuilder
                 bookmarks.Select(b => (IReadOnlyList<string>)[b.Kind == BookmarkKind.Record ? "Record" : "Error group", b.Title, b.Comment ?? string.Empty, Time(b.CreatedAt)]).ToList()));
             if (found.Count > 0)
             {
-                blocks.Add(Records(found, content.SourceName));
+                blocks.Add(Records(found, content));
             }
         }
 
@@ -251,11 +259,13 @@ public static class ReportBuilder
         }
     }
 
-    private static TableBlock Records(IEnumerable<LogEntry> entries, Func<string, string> sourceName) => new(
+    private static TableBlock Records(IEnumerable<LogEntry> entries, ReportContent content) => new(
         [new("Time", 2), new("Level", 0.9), new("Service", 1.1), new("Message", 4.4), new("Source", 1.3)],
         entries.Select(e => (IReadOnlyList<string>)
-            [Time(e.Timestamp), e.SeverityText ?? e.Severity.ToString(), e.ServiceName ?? string.Empty,
-             Shorten(e.Body) + (e.ExceptionType is null ? string.Empty : $"\n{e.ExceptionType}: {Shorten(e.ExceptionMessage ?? string.Empty)}"), sourceName(e.SourceId)]).ToList());
+            [Time(e.Timestamp) + Corrected(e, content.Clock), e.SeverityText ?? e.Severity.ToString(), e.ServiceName ?? string.Empty,
+             Shorten(e.Body) + (e.ExceptionType is null ? string.Empty : $"\n{e.ExceptionType}: {Shorten(e.ExceptionMessage ?? string.Empty)}"), content.SourceName(e.SourceId)]).ToList());
+
+    private static string Corrected(LogEntry entry, RecordClock clock) => clock.CorrectionOf(entry) == TimeSpan.Zero ? string.Empty : $"\ncorrected: {Time(clock.TimeOf(entry))}";
 
     private static string Shorten(string text) => text.Length <= 600 ? text : text[..600] + "…";
 

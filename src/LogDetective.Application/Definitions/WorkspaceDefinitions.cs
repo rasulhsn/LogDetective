@@ -1,5 +1,6 @@
 using LogDetective.Domain.Fields;
 using LogDetective.Domain.Parsing;
+using LogDetective.Domain.Relationships;
 using LogDetective.Domain.Workspaces;
 
 namespace LogDetective.Application.Definitions;
@@ -10,6 +11,9 @@ public interface IWorkspaceDefinitions
     IReadOnlyList<ParserProfile> ParserProfiles { get; }
 
     IReadOnlyList<VirtualField> VirtualFields { get; }
+
+    /// <summary>Includes the clock corrections behind the field <c>corrected_timestamp</c>.</summary>
+    RelationshipSettings Relationships { get; }
 }
 
 /// <summary>
@@ -23,6 +27,8 @@ public sealed class WorkspaceDefinitions : IWorkspaceDefinitions
     public IReadOnlyList<ParserProfile> ParserProfiles => _workspace?.ParserProfiles ?? [];
 
     public IReadOnlyList<VirtualField> VirtualFields => _workspace?.VirtualFields ?? [];
+
+    public RelationshipSettings Relationships => _workspace?.Relationships ?? new();
 
     public void Use(Workspace workspace) => _workspace = workspace;
 }

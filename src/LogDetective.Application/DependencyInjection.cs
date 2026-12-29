@@ -1,3 +1,4 @@
+using LogDetective.Application.Clocks;
 using LogDetective.Application.Correlation;
 using LogDetective.Application.Definitions;
 using LogDetective.Application.Detection;
@@ -34,6 +35,8 @@ public static class DependencyInjection
         services.AddSingleton<RecordExpressions>();
         services.AddSingleton<DefinitionValidator>();
         services.AddSingleton<RelationshipEngine>();
+        services.TryAddSingleton(new ClockAnalysisOptions());
+        services.AddSingleton<ClockAnalyzer>();
         services.AddSingleton<DetectionEngine>();
         services.AddSingleton<IDetector, LatencyDetector>();
         services.AddSingleton<IDetector, RetryStormDetector>();

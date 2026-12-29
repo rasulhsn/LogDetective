@@ -1,3 +1,4 @@
+using LogDetective.Application.Fields;
 using LogDetective.Application.Tracing;
 using LogDetective.Domain.Logs;
 
@@ -19,12 +20,15 @@ public sealed class ReplaySession
 {
     private readonly LogEntry[] _entries;
     private readonly DateTimeOffset[] _times;
+    private readonly RecordClock _clock;
 
-    public ReplaySession(IEnumerable<LogEntry> entries)
+    /// <param name="clock">Decides at which time a record is replayed; original timestamps when it is left out.</param>
+    public ReplaySession(IEnumerable<LogEntry> entries, RecordClock? clock = null)
     {
+        _clock = clock ?? RecordClock.Original;
         var all = entries as IReadOnlyCollection<LogEntry> ?? entries.ToList();
-        _entries = all.Where(e => e.Timestamp is not null).OrderBy(e => e.Timestamp).ThenBy(e => e.SourceId, StringComparer.Ordinal).ThenBy(e => e.RecordId, StringComparer.Ordinal).ToArray();
-        _times = _entries.Select(e => e.Timestamp!.Value).ToArray();
+        _entries = all.Where(e => e.Timestamp is not null).OrderBy(e => _clock.TimeOf(e)).ThenBy(e => e.SourceId, StringComparer.Ordinal).ThenBy(e => e.RecordId, StringComparer.Ordinal).ToArray();
+        _times = _entries.Select(e => _clock.TimeOf(e)!.Value).ToArray();
         WithoutTimestamp = all.Count - _entries.Length;
         Services = _entries.Select(ServiceOf).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
         if (_times.Length > 0)
@@ -106,7 +110,7 @@ public sealed class ReplaySession
         {
             var records = recent[s].ToList();
             var errors = records.Where(TraceBuilder.IsError).ToList();
-            return new ServiceActivity(s, records.Count, errors.Count, records.LastOrDefault()?.Timestamp ?? LastSeen(s, played), errors.LastOrDefault());
+            return new ServiceActivity(s, records.Count, errors.Count, (records.LastOrDefault() is { } last ? _clock.TimeOf(last) : null) ?? LastSeen(s, played), errors.LastOrDefault());
         }).ToList();
     }
 
@@ -118,12 +122,12 @@ public sealed class ReplaySession
             return [];
         }
 
-        var timeline = EventTimelineBuilder.Build(_entries, TimelineLane.All[0], intervals, int.MaxValue);
+        var timeline = EventTimelineBuilder.Build(_entries, TimelineLane.All[0], intervals, int.MaxValue, clock: _clock);
         var errors = timeline.Totals.Select(c => c.Errors).ToArray();
         var mean = errors.Average();
         var deviation = Math.Sqrt(errors.Average(e => (e - mean) * (e - mean)));
         var limit = Math.Max(3, mean + (3 * deviation));
-        var markers = new List<IncidentMarker> { new(first.Timestamp!.Value, $"First error: {ServiceOf(first)}", 1) };
+        var markers = new List<IncidentMarker> { new(_clock.TimeOf(first)!.Value, $"First error: {ServiceOf(first)}", 1) };
         for (var i = 0; i < errors.Length; i++)
         {
             if (errors[i] >= limit && (i == 0 || errors[i - 1] < limit))

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LogDetective.Application.Fields;
 using LogDetective.Application.Visualization;
 using LogDetective.Desktop.Controls.Charts;
 using LogDetective.Desktop.Services;
@@ -14,6 +15,7 @@ public sealed partial class TimelineViewModel : ObservableObject
 
     private readonly WorkspaceSession _session;
     private IReadOnlyList<LogEntry> _entries = [];
+    private RecordClock _clock = RecordClock.Original;
     private DateTimeOffset? _from;
     private DateTimeOffset? _to;
     private bool _loading;
@@ -50,18 +52,19 @@ public sealed partial class TimelineViewModel : ObservableObject
     /// <summary>Completes when the timeline shows the current settings.</summary>
     public Task Updated => _building.Completion;
 
-    public Task ShowAsync(IReadOnlyList<LogEntry> entries)
+    public Task ShowAsync(IReadOnlyList<LogEntry> entries, RecordClock clock)
     {
         _entries = entries;
+        _clock = clock;
         _from = _to = null;
         return RebuildAsync();
     }
 
     private Task RebuildAsync()
     {
-        var (entries, onlyErrors, lane, resolution, from, to) = (_entries, OnlyErrors, Lane, Resolution, _from, _to);
+        var (entries, onlyErrors, lane, resolution, from, to, clock) = (_entries, OnlyErrors, Lane, Resolution, _from, _to, _clock);
         return _building.ShowAsync(
-            () => EventTimelineBuilder.Build(onlyErrors ? entries.Where(IsError).ToList() : entries, lane, resolution, MaxLanes, from, to),
+            () => EventTimelineBuilder.Build(onlyErrors ? entries.Where(IsError).ToList() : entries, lane, resolution, MaxLanes, from, to, clock),
             built =>
             {
                 Selected = null;
@@ -90,8 +93,8 @@ public sealed partial class TimelineViewModel : ObservableObject
 
         var from = Timeline.TimeAt(value.Interval);
         var name = Timeline.Lanes[value.Lane];
-        CellEntries = _entries.Where(e => e.Timestamp >= from && e.Timestamp < from + Timeline.Interval && (Lane.Read(e) ?? EventTimelineBuilder.Unknown).Equals(name, StringComparison.OrdinalIgnoreCase))
-            .Where(e => !OnlyErrors || IsError(e)).OrderBy(e => e.Timestamp).ToList();
+        CellEntries = _entries.Where(e => _clock.TimeOf(e) is { } time && time >= from && time < from + Timeline.Interval && (Lane.Read(e) ?? EventTimelineBuilder.Unknown).Equals(name, StringComparison.OrdinalIgnoreCase))
+            .Where(e => !OnlyErrors || IsError(e)).OrderBy(e => _clock.TimeOf(e)).ToList();
     }
 
     partial void OnMetricChanged(TimelineMetric value) => Save();
@@ -110,8 +113,8 @@ public sealed partial class TimelineViewModel : ObservableObject
             return;
         }
 
-        var first = _entries.Min(e => e.Timestamp);
-        var last = _entries.Max(e => e.Timestamp);
+        var first = _entries.Min(_clock.TimeOf);
+        var last = _entries.Max(_clock.TimeOf);
         _from = range.From <= first ? null : range.From;
         _to = range.To >= last ? null : range.To;
         Rebuild();

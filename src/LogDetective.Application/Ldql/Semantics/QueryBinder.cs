@@ -27,12 +27,12 @@ public sealed class QueryBinder
     private DateTimeOffset? _from;
     private DateTimeOffset? _to;
 
-    private QueryBinder(IReadOnlyDictionary<string, string> sourceNames, IReadOnlyList<VirtualField> virtualFields, RunState state, DiagnosticBag diagnostics)
+    private QueryBinder(IReadOnlyDictionary<string, string> sourceNames, IReadOnlyList<VirtualField> virtualFields, RunState state, DiagnosticBag diagnostics, RecordClock? clock)
     {
         _state = state;
         _diagnostics = diagnostics;
         _sourceName = e => sourceNames.GetValueOrDefault(e.SourceId, e.SourceId);
-        _records = new RecordScope(new FieldResolver(sourceNames), virtualFields, state);
+        _records = new RecordScope(new FieldResolver(sourceNames, clock), virtualFields, state);
     }
 
     private IFieldScope Scope => _table ?? (IFieldScope)_records;
@@ -42,9 +42,9 @@ public sealed class QueryBinder
     /// <param name="sourceNames">Source ids and the names shown to the user.</param>
     /// <returns>The query, or null when the diagnostics contain errors.</returns>
     public static BoundQuery? Bind(
-        LdqlQuery query, IReadOnlyDictionary<string, string> sourceNames, IReadOnlyList<VirtualField> virtualFields, RunState state, DiagnosticBag diagnostics)
+        LdqlQuery query, IReadOnlyDictionary<string, string> sourceNames, IReadOnlyList<VirtualField> virtualFields, RunState state, DiagnosticBag diagnostics, RecordClock? clock)
     {
-        var binder = new QueryBinder(sourceNames, virtualFields, state, diagnostics);
+        var binder = new QueryBinder(sourceNames, virtualFields, state, diagnostics, clock);
         for (var i = 0; i < query.Clauses.Count; i++)
         {
             binder.Bind(query.Clauses[i], i + 1 < query.Clauses.Count ? query.Clauses[i + 1] : null);

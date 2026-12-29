@@ -1,8 +1,8 @@
 using System.Globalization;
 
-namespace LogDetective.Application.Detection;
+namespace LogDetective.Application.Common;
 
-/// <summary>Plain statistics used by the detectors.</summary>
+/// <summary>Plain statistics used by detectors, the clock analysis and the quality rules.</summary>
 internal static class Numbers
 {
     public static double Median(IEnumerable<double> values)

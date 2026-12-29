@@ -152,7 +152,7 @@ public sealed partial class FindingsViewModel : ObservableObject, INavigationAwa
     [ObservableProperty] private string? settingsMessage;
     [ObservableProperty] private string? settingsProblem;
 
-    public LogDetailViewModel? Detail => SelectedEntry is { } entry ? new LogDetailViewModel(entry, SourceNameConverter.NameOf(entry.SourceId)) : null;
+    public LogDetailViewModel? Detail => SelectedEntry is { } entry ? new LogDetailViewModel(entry, SourceNameConverter.NameOf(entry.SourceId), _session.Clock) : null;
 
     public void OnNavigatedTo()
     {

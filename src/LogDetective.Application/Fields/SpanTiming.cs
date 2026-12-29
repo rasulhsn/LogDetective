@@ -50,6 +50,11 @@ public readonly record struct SpanTiming(DateTimeOffset? Start, TimeSpan Duratio
         return null;
     }
 
+    /// <summary>The record states an end before its start, or a duration below zero.</summary>
+    public static bool IsNegative(LogEntry entry) => entry.Attributes.Count > 0 &&
+        ((Epoch(entry, "start_time_unix_nano") is { } start && Epoch(entry, "end_time_unix_nano") is { } end && end < start) ||
+         NumericFields.Any(f => Number(FieldPath.Member(entry.Attributes, f.Key)) < 0));
+
     private static DateTimeOffset? Epoch(LogEntry entry, string key) =>
         FieldPath.Member(entry.Attributes, key) switch
         {
@@ -95,6 +100,23 @@ public static class DurationText
         return trimmed.Contains(':') && TimeSpan.TryParse(trimmed, CultureInfo.InvariantCulture, out value) && value >= TimeSpan.Zero;
     }
 
+    /// <summary>Like <see cref="TryParse"/>, with an optional sign: <c>-850ms</c>, <c>+2.4s</c>.</summary>
+    public static bool TryParseSigned(string? text, out TimeSpan value)
+    {
+        var trimmed = text?.Trim() ?? string.Empty;
+        var isNegative = trimmed.StartsWith('-') || trimmed.StartsWith('−');
+        if (!TryParse(isNegative || trimmed.StartsWith('+') ? trimmed[1..] : trimmed, out value))
+        {
+            return false;
+        }
+
+        value = isNegative ? -value : value;
+        return true;
+    }
+
+    /// <summary>A short form with a sign: <c>+1.25 s</c>, <c>−850 ms</c>.</summary>
+    public static string HumanizeSigned(TimeSpan value) => value == TimeSpan.Zero ? "0 ms" : (value < TimeSpan.Zero ? "−" : "+") + Humanize(value.Duration());
+
     /// <summary>The shortest exact form LDQL can read back, such as <c>90s</c> or <c>1500ms</c>.</summary>
     public static string Format(TimeSpan value)
     {
@@ -119,8 +141,20 @@ public static class DurationText
         { TotalMilliseconds: < 1 } => value == TimeSpan.Zero ? "0 ms" : $"{value.TotalMicroseconds.ToString("0.#", CultureInfo.InvariantCulture)} µs",
         { TotalSeconds: < 1 } => $"{value.TotalMilliseconds.ToString("0.#", CultureInfo.InvariantCulture)} ms",
         { TotalMinutes: < 1 } => $"{value.TotalSeconds.ToString("0.##", CultureInfo.InvariantCulture)} s",
-        { TotalHours: < 1 } => $"{value.Minutes}m {value.Seconds}s",
-        { TotalDays: < 1 } => $"{value.Hours}h {value.Minutes}m",
-        _ => $"{(int)value.TotalDays}d {value.Hours}h",
+        _ => Parts(value),
     };
+
+    /// <summary>Two units, rounded: 3:59:59.9 is 4 hours and not 3 hours and 59 minutes.</summary>
+    private static string Parts(TimeSpan value)
+    {
+        var rounded = value.TotalHours < 1 ? Round(TimeSpan.TicksPerSecond) : value.TotalDays < 1 ? Round(TimeSpan.TicksPerMinute) : Round(TimeSpan.TicksPerHour);
+        return rounded switch
+        {
+            { TotalHours: < 1 } => $"{rounded.Minutes}m {rounded.Seconds}s",
+            { TotalDays: < 1 } => $"{rounded.Hours}h {rounded.Minutes}m",
+            _ => $"{(int)rounded.TotalDays}d {rounded.Hours}h",
+        };
+
+        TimeSpan Round(long unit) => new((value.Ticks + (unit / 2)) / unit * unit);
+    }
 }
